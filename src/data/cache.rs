@@ -14,6 +14,9 @@ use crate::logic::ops::OverviewSnapshot;
 
 const MARK: &[u8] = b"ADCTRL-REST1";
 static KEY: Mutex<Option<[u8; 32]>> = Mutex::new(None);
+/// One look-up (and at most one new key) at a time: a load and a save running together must not
+/// each make (and store) a key, or what was sealed with the first one can't be opened again.
+static GETTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn dir() -> PathBuf {
     gtk::glib::user_data_dir().join("adctrl").join("overview")
@@ -25,6 +28,7 @@ fn attrs() -> HashMap<&'static str, &'static str> {
 
 /// The data key, made once and never replaced.
 async fn key() -> Option<[u8; 32]> {
+    let _one_at_a_time = GETTING.lock().await;
     if let Some(k) = *KEY.lock().unwrap() {
         return Some(k);
     }
