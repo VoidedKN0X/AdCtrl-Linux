@@ -72,8 +72,8 @@ push address, such as a cron job on your router, makes it check at once), a live
 protection is paused, and a notification if a device's pause couldn't be ended.
 
 **Safe by design**: AdCtrl only connects to the servers you added (every other address is refused,
-redirects are never followed), plain HTTP only for addresses on your own network or Tailscale after
-a warning, trust-on-first-use pinning of self-signed certificates by their SHA-256 fingerprint,
+redirects are never followed), plain HTTP only for addresses on your own network or Tailscale (or AdGuard Home
+running on the phone itself) after a warning, trust-on-first-use pinning of self-signed certificates by their SHA-256 fingerprint,
 read-only mode, passwords in the keyring, the **app lock** with its own PIN (600,000 rounds of
 PBKDF2; your server passwords are sealed with it while AdCtrl is locked), fingerprint unlock
 through fprintd, a wait after wrong PINs that survives restarts, "lock again" after 0 to 60 minutes

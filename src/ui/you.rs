@@ -34,6 +34,8 @@ pub fn open_named(w: &Window, name: &str) {
         "sync" => w.push(&crate::ui::server_pages::sync(w)),
         n if n.starts_with("client:") => w.push(&crate::ui::clients::client_page(w, n[7..].to_string(), false)),
         "lockon" => crate::ui::lock::enable(w),
+        "lockoff" => crate::ui::lock::disable(w),
+        "add" => w.push(&crate::ui::setup::page(w, None, false)),
         "checkhost" => w.push(&crate::ui::queries::check_host_page(w, "example.com".into(), String::new())),
         _ => w.push(&page(w)),
     }

@@ -124,7 +124,7 @@ struct View {
 pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let live = crate::data::prefs::load().queries_live;
     let live_btn = gtk::Button::builder().icon_name(if live { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" }).tooltip_text(if live { t("Pause live updates") } else { t("Resume live updates") }).build();
-    let check = gtk::Button::builder().icon_name("emblem-ok-symbolic").tooltip_text(t("Check host")).build();
+    let check = gtk::Button::builder().icon_name("adctrl-check-host-symbolic").tooltip_text(t("Check host")).build();
     header.pack_end(&live_btn);
     header.pack_end(&check);
     let outer = vbox(4);
@@ -423,7 +423,9 @@ fn reload(v: &Rc<View>) {
         let s2 = search.clone();
         let r = rt::run(ops::fetch_queries(api, s2, None)).await;
         if STATE.with(|s| s.borrow().search != search) {
+            // The search changed meanwhile: load for the new one.
             STATE.with(|s| s.borrow_mut().loading = false);
+            reload(&v);
             return;
         }
         STATE.with(|s| {
@@ -451,12 +453,16 @@ fn reload(v: &Rc<View>) {
             if let Some(i) = first {
                 // SAFETY of intent: only once.
                 unsafe { std::env::remove_var("ADCTRL_OPEN") };
-                if o == "detail" {
-                    detail(&v.win.clone(), &v, i);
-                } else if o == "rule" {
-                    let v2 = v.clone();
-                    rule_dialog::open(&v.win, RuleTarget { block: !i.kind().is_blocked(), host: i.ascii_domain(), client: i.rule_client(), client_label: Some(i.client_label()), only_client: false, qtype: Some(i.question.qtype.clone()), logged_blocked: Some(i.kind().is_blocked()), domain: i.domain() }, move || reload(&v2));
-                }
+                let delay = std::env::var("ADCTRL_DELAY").ok().and_then(|d| d.parse().ok()).unwrap_or(0);
+                let v3 = v.clone();
+                glib::timeout_add_seconds_local_once(delay, move || {
+                    if o == "detail" {
+                        detail(&v3.win.clone(), &v3, i);
+                    } else if o == "rule" {
+                        let v2 = v3.clone();
+                        rule_dialog::open(&v3.win, RuleTarget { block: !i.kind().is_blocked(), host: i.ascii_domain(), client: i.rule_client(), client_label: Some(i.client_label()), only_client: true, qtype: Some(i.question.qtype.clone()), logged_blocked: Some(i.kind().is_blocked()), domain: i.domain() }, move || reload(&v2));
+                    }
+                });
             }
         }
     });
@@ -741,7 +747,7 @@ fn detail(win: &Window, v: &Rc<View>, item: QueryLogItem) {
         }));
     }
     let (w, it, cl) = (win.clone(), item.clone(), close.clone());
-    fl.append(&button(t("Check host"), Some("emblem-ok-symbolic"), move |_| {
+    fl.append(&button(t("Check host"), Some("adctrl-check-host-symbolic"), move |_| {
         cl();
         w.push(&check_host_page(&w, it.ascii_domain(), it.rule_client().unwrap_or_default()));
     }));

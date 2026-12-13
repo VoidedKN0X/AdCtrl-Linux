@@ -166,6 +166,15 @@ fn lockout_ticker(p: &Rc<Pad>) {
     });
 }
 
+/// Removes [page] from the navigation (a visible page can't simply be removed: it's popped).
+fn close_page(nav: &adw::NavigationView, page: &adw::NavigationPage) {
+    if nav.visible_page().as_ref() == Some(page) {
+        nav.pop();
+    } else {
+        nav.remove(page);
+    }
+}
+
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
     let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
@@ -174,7 +183,7 @@ pub fn lock_screen(win: &Window) {
         Rc::new(move || {
             lock::unlocked();
             if let Some(p) = pc.borrow().as_ref() {
-                w.nav().remove(p);
+                close_page(w.nav(), p);
             }
             w.unlocked();
         })
@@ -277,7 +286,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                 let (pgc, w) = (pgc.clone(), w.clone());
                 move || {
                     if let Some(pg) = pgc.borrow().as_ref() {
-                        w.nav().remove(pg);
+                        close_page(w.nav(), pg);
                     }
                 }
             };
@@ -413,7 +422,7 @@ async fn ask(win: &Window) -> bool {
         d.connect_response(None, move |dlg, r| match r {
             "ok" => {
                 let pin = entry.text().to_string();
-                let (tx, msg, resolved, dlg, d3) = (tx.clone(), msg.clone(), resolved.clone(), dlg.clone(), d2.clone());
+                let (tx, msg, resolved, dlg, d3, entry2) = (tx.clone(), msg.clone(), resolved.clone(), dlg.clone(), d2.clone(), entry.clone());
                 rt::spawn_local(async move {
                     if rt::run(lock::unlock_with_pin(pin)).await == PinResult::Ok {
                         resolved.set(true);
@@ -421,6 +430,7 @@ async fn ask(win: &Window) -> bool {
                         dlg.close();
                     } else {
                         msg.set_label(t("Wrong PIN"));
+                        entry2.set_text("");
                         d3.present(gtk::Window::list_toplevels().first().and_then(|w| w.clone().downcast::<gtk::Window>().ok()).as_ref());
                     }
                 });
@@ -447,5 +457,6 @@ async fn ask(win: &Window) -> bool {
     // Keep the dialog open on "ok" until the PIN is checked.
     d.set_response_enabled("ok", true);
     d.present(Some(win.widget()));
+    entry.grab_focus();
     rx.recv().await.unwrap_or(false)
 }

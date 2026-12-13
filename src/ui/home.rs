@@ -77,6 +77,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         stack.set_visible_child_name(&tab);
     }
     if let Ok(p) = std::env::var("ADCTRL_PAGE") {
+        // Only once, not again when the tabs are rebuilt.
+        unsafe { std::env::remove_var("ADCTRL_PAGE") };
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || crate::ui::you::open_named(&w, &p));
     }
