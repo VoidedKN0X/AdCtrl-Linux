@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod clients;
+pub mod dns;
+pub mod filters;
+pub mod fmt;
+pub mod home;
+pub mod lock;
+pub mod overview;
+pub mod queries;
+pub mod rule_dialog;
+pub mod server_pages;
+pub mod settings;
+pub mod setup;
+pub mod widgets;
+pub mod window;
+pub mod you;

@@ -1,0 +1,73 @@
+/* Ctrl series look (VKNXWorks), from the Android apps' Theme.kt. Colours come from theme-light.css / theme-dark.css. */
+/* Shapes: cards 22, hero 30, controls 14-16. */
+.card, list.boxed-list, .boxed-list { border-radius: 22px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip) { border-radius: 14px; }
+entry, .entry { border-radius: 14px; }
+.dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
+/* The floating tab bar: flat glass (92%) with a hairline border, no blur or shadow. */
+.ctrl-tabbar {
+  margin: 0 20px 14px 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
+  border: 1px solid var(--ctrl-border);
+  box-shadow: none;
+}
+.ctrl-tabbar viewswitcher button { border-radius: 999px; }
+.ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+
+/* AdCtrl */
+.ctrl-card { background: var(--card-bg-color); border-radius: 22px; padding: 18px; }
+.ctrl-hero { background: var(--card-bg-color); border-radius: 30px; padding: 20px 20px 16px 20px; }
+.hero-number { font-size: 64px; font-weight: 300; letter-spacing: -2px; }
+.hero-percent { font-size: 28px; color: var(--ctrl-muted); }
+.protection-card { border-radius: 22px; padding: 18px 16px 18px 20px; background: var(--card-bg-color); }
+.protection-card.on { background: var(--ctrl-container); color: var(--ctrl-on-container); }
+.protection-card.on .dim-label { color: var(--ctrl-on-container); opacity: 0.8; }
+.protection-title { font-size: 19px; font-weight: 700; }
+.state-badge { border-radius: 12px; min-width: 40px; min-height: 40px; }
+.state-badge.warn { background: color-mix(in srgb, var(--ctrl-warn) 16%, transparent); color: var(--ctrl-warn); }
+.state-badge.critical { background: color-mix(in srgb, var(--ctrl-critical) 16%, transparent); color: var(--ctrl-critical); }
+.state-badge.idle { background: var(--ctrl-raised); color: var(--ctrl-muted); }
+.chip { border-radius: 999px; padding: 4px 12px; min-height: 0; }
+.chip:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.status-chip { border-radius: 999px; background: var(--ctrl-raised); padding: 4px 11px; font-size: 0.85em; color: var(--ctrl-muted); }
+.dot { border-radius: 999px; min-width: 8px; min-height: 8px; }
+.dot.ok, .dot.live { background: var(--accent-bg-color); }
+.dot.warn { background: var(--ctrl-warn); }
+.dot.critical { background: var(--ctrl-critical); }
+.dot.idle { background: var(--ctrl-muted); }
+.ok { color: var(--ctrl-ok); }
+.warn { color: var(--ctrl-warn); }
+.critical { color: var(--ctrl-critical); }
+.tertiary { color: var(--ctrl-second); }
+.mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+.data { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.85em; color: var(--ctrl-muted); }
+.code { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; background: var(--ctrl-raised); border-radius: 8px; padding: 10px; }
+.code.remove { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); }
+.diff-add { color: var(--ctrl-ok); background: color-mix(in srgb, var(--ctrl-ok) 8%, transparent); border-radius: 4px; padding: 1px 4px; }
+.diff-del { color: var(--ctrl-critical); background: color-mix(in srgb, var(--ctrl-critical) 8%, transparent); border-radius: 4px; padding: 1px 4px; }
+.banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 22px; padding: 14px 12px 6px 16px; }
+.banner-stale { background: var(--ctrl-stale-container); border-radius: 22px; padding: 12px 12px 4px 16px; }
+.section-label { font-weight: 700; font-size: 0.8em; letter-spacing: 1px; color: var(--ctrl-muted); margin: 12px 0 4px 16px; }
+.top-bar { min-height: 4px; border-radius: 999px; background: var(--ctrl-raised); }
+.top-bar > trough { min-height: 4px; border-radius: 999px; background: var(--ctrl-raised); }
+.top-bar > trough > block.filled { border-radius: 999px; background: color-mix(in srgb, var(--accent-bg-color) 55%, transparent); }
+.top-bar.first > trough > block.filled { background: var(--accent-bg-color); }
+.avatar-tile { border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 68px; min-height: 68px; font-size: 24px; font-weight: 700; }
+.avatar-tile.blocked { background: color-mix(in srgb, var(--ctrl-critical) 16%, transparent); color: var(--ctrl-critical); }
+.small-tile { border-radius: 12px; min-width: 40px; min-height: 40px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); font-weight: 700; }
+.small-tile.persistent { color: var(--accent-color); }
+.small-tile.blocked { background: color-mix(in srgb, var(--ctrl-critical) 16%, transparent); color: var(--ctrl-critical); border-color: transparent; }
+.service-tile { border-radius: 16px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); padding: 10px 12px; }
+.service-tile.on { background: color-mix(in srgb, var(--ctrl-critical) 10%, transparent); border-color: color-mix(in srgb, var(--ctrl-critical) 40%, transparent); }
+.service-letter { border-radius: 10px; min-width: 32px; min-height: 32px; background: var(--ctrl-raised); font-weight: 700; }
+.service-tile.on .service-letter { background: color-mix(in srgb, var(--ctrl-critical) 18%, transparent); color: var(--ctrl-critical); }
+.rules-editor, .rules-editor text { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 13px; background: var(--card-bg-color); }
+.rules-frame { border-radius: 22px; background: var(--card-bg-color); padding: 10px 4px; }
+.line-numbers { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 13px; color: var(--ctrl-muted); }
+.lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
+.brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
+.pin-dots { font-size: 28px; letter-spacing: 8px; }
+.pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
+.footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
+.tab-content { margin-bottom: 72px; }

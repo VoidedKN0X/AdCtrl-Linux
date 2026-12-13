@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/vknxworks/AdCtrl">
+    <file alias="style.css">style.css</file>
+    <file alias="theme-light.css">theme-light.css</file>
+    <file alias="theme-dark.css">theme-dark.css</file>
+    <file alias="icons/scalable/actions/adctrl-allow-symbolic.svg">icons/scalable/actions/adctrl-allow-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-block-symbolic.svg">icons/scalable/actions/adctrl-block-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-clients-symbolic.svg">icons/scalable/actions/adctrl-clients-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-filters-symbolic.svg">icons/scalable/actions/adctrl-filters-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-overview-symbolic.svg">icons/scalable/actions/adctrl-overview-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-queries-symbolic.svg">icons/scalable/actions/adctrl-queries-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-shield-alert-symbolic.svg">icons/scalable/actions/adctrl-shield-alert-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-shield-ok-symbolic.svg">icons/scalable/actions/adctrl-shield-ok-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-shield-symbolic.svg">icons/scalable/actions/adctrl-shield-symbolic.svg</file>
+    <file alias="icons/scalable/actions/adctrl-swap-symbolic.svg">icons/scalable/actions/adctrl-swap-symbolic.svg</file>
+  </gresource>
+</gresources>

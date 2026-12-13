@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The window: navigation, toasts, the active server's connection, the app lock and the shortcuts.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use adw::prelude::*;
+
+use crate::api::models::ServerStatus;
+use crate::api::{AghClient, AghError, AghVersion};
+use crate::data::servers::{self, Server};
+use crate::rt;
+
+/// The active server's last status: what it runs, and whether it can be reached right now.
+#[derive(Clone, Default)]
+pub struct Connection {
+    pub status: Option<ServerStatus>,
+    pub error: Option<AghError>,
+    pub loading: bool,
+}
+
+#[derive(Default)]
+pub struct Hooks {
+    pub select_tab: Option<Rc<dyn Fn(&str)>>,
+    pub open_pause: Option<Rc<dyn Fn()>>,
+    pub set_search: Option<Rc<dyn Fn(crate::logic::ops::QuerySearch)>>,
+    pub focus_search: Option<Rc<dyn Fn()>>,
+    pub overview_refresh: Option<Rc<dyn Fn()>>,
+}
+
+#[derive(Clone)]
+pub struct Window(Rc<Inner>);
+
+struct Inner {
+    win: adw::ApplicationWindow,
+    nav: adw::NavigationView,
+    toasts: adw::ToastOverlay,
+    connection: RefCell<Connection>,
+    listeners: RefCell<Vec<Box<dyn Fn(&Connection) -> bool>>>,
+    hooks: RefCell<Hooks>,
+    pending_shortcut: RefCell<Option<String>>,
+}
+
+thread_local! {
+    static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+impl Window {
+    pub fn new(app: &adw::Application) -> Self {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        win.connect_close_request(|w| {
+            if crate::bg::wanted() {
+                // Background checks and timed jobs keep running; the app locks.
+                crate::data::lock::lock();
+                w.set_visible(false);
+                gtk::glib::Propagation::Stop
+            } else {
+                CURRENT.with(|c| c.replace(None));
+                gtk::glib::Propagation::Proceed
+            }
+        });
+        win.connect_is_active_notify(|w| {
+            if !w.is_active() {
+                crate::data::lock::left_app();
+            } else if crate::data::lock::needs_unlock() {
+                if let Some(me) = Window::current() {
+                    me.show_lock();
+                }
+            }
+        });
+        let this = Self(Rc::new(Inner {
+            win,
+            nav,
+            toasts,
+            connection: RefCell::new(Connection::default()),
+            listeners: RefCell::new(vec![]),
+            hooks: RefCell::new(Hooks::default()),
+            pending_shortcut: RefCell::new(None),
+        }));
+        CURRENT.with(|c| c.replace(Some(this.clone())));
+        crate::ui::lock::serve_confirmations(&this);
+        this
+    }
+
+    pub fn current() -> Option<Window> {
+        CURRENT.with(|c| c.borrow().clone())
+    }
+    pub fn present(&self) {
+        self.0.win.present();
+    }
+    pub fn widget(&self) -> &adw::ApplicationWindow {
+        &self.0.win
+    }
+    pub fn nav(&self) -> &adw::NavigationView {
+        &self.0.nav
+    }
+    pub fn push(&self, p: &adw::NavigationPage) {
+        self.0.nav.push(p);
+    }
+    pub fn pop(&self) {
+        self.0.nav.pop();
+    }
+    pub fn toast(&self, t: &str) {
+        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(t));
+        toast.set_timeout(4);
+        self.0.toasts.add_toast(toast);
+    }
+    /// A toast with an action (Undo), shown longer.
+    pub fn toast_action(&self, t: &str, label: &str, on: impl Fn() + 'static) {
+        let toast = adw::Toast::builder().title(gtk::glib::markup_escape_text(t)).button_label(label).timeout(8).build();
+        toast.connect_button_clicked(move |_| on());
+        self.0.toasts.add_toast(toast);
+    }
+    pub fn hooks(&self) -> std::cell::RefMut<'_, Hooks> {
+        self.0.hooks.borrow_mut()
+    }
+
+    pub fn server(&self) -> Option<Server> {
+        servers::active()
+    }
+    pub fn client(&self) -> Option<AghClient> {
+        self.server().map(|s| AghClient::ui(&s))
+    }
+    pub fn read_only(&self) -> bool {
+        self.server().map(|s| s.read_only).unwrap_or(true)
+    }
+    pub fn host(&self) -> String {
+        self.server().map(|s| s.host()).unwrap_or_default()
+    }
+    pub fn error_text(&self, e: &AghError) -> String {
+        e.message(&self.host())
+    }
+    pub fn toast_error(&self, e: &AghError) {
+        self.toast(&self.error_text(e));
+    }
+
+    // ---------- Connection ----------
+
+    pub fn connection(&self) -> Connection {
+        self.0.connection.borrow().clone()
+    }
+
+    /// [f] runs on every change until it returns false (its widget is gone).
+    pub fn on_connection(&self, f: impl Fn(&Connection) -> bool + 'static) {
+        self.0.listeners.borrow_mut().push(Box::new(f));
+    }
+
+    fn set_connection(&self, c: Connection) {
+        self.0.connection.replace(c.clone());
+        let list = std::mem::take(&mut *self.0.listeners.borrow_mut());
+        let kept: Vec<_> = list.into_iter().filter(|f| f(&c)).collect();
+        self.0.listeners.borrow_mut().extend(kept);
+    }
+
+    /// A screen fetched the status itself: share it.
+    pub fn report_status(&self, s: &ServerStatus) {
+        let v = AghVersion::parse(&s.version);
+        self.set_connection(Connection { status: Some(s.clone()), error: (!v.supported()).then(|| AghError::TooOld(s.version.clone())), loading: false });
+    }
+
+    /// A request failed in a way that affects the whole connection.
+    pub fn report_error(&self, e: &AghError) {
+        if !e.affects_connection() {
+            return;
+        }
+        let mut c = self.connection();
+        c.error = Some(e.clone());
+        c.loading = false;
+        self.set_connection(c);
+    }
+
+    pub fn refresh_status(&self) {
+        let Some(api) = self.client() else { return };
+        let mut c = self.connection();
+        c.loading = true;
+        self.set_connection(c);
+        let w = self.clone();
+        rt::spawn_local(async move {
+            match rt::run(async move { api.status().await }).await {
+                Ok(s) => {
+                    if let Some(srv) = w.server() {
+                        if srv.version != s.version {
+                            servers::update(&srv.id, |x| x.version = s.version.clone());
+                        }
+                    }
+                    w.report_status(&s);
+                }
+                Err(e) => {
+                    let mut c = w.connection();
+                    c.loading = false;
+                    c.error = Some(e);
+                    w.set_connection(c);
+                }
+            }
+        });
+    }
+
+    // ---------- Pages ----------
+
+    pub fn start(&self) {
+        if crate::data::lock::needs_unlock() {
+            crate::data::lock::lock();
+        }
+        self.show_main();
+        if crate::data::lock::enabled() && crate::data::lock::is_locked() {
+            self.show_lock();
+        }
+    }
+
+    /// Setup when there's no server, else the tabs.
+    pub fn show_main(&self) {
+        self.0.listeners.borrow_mut().clear();
+        *self.0.hooks.borrow_mut() = Hooks::default();
+        if servers::all().is_empty() {
+            self.0.nav.replace(&[crate::ui::setup::page(self, None, true)]);
+            return;
+        }
+        self.set_connection(Connection::default());
+        self.0.nav.replace(&[crate::ui::home::page(self)]);
+        self.refresh_status();
+        crate::ui::overview::clean_ended_pauses(self);
+        self.run_pending_shortcut();
+    }
+
+    pub fn show_lock(&self) {
+        if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
+            return;
+        }
+        crate::data::lock::lock();
+        crate::ui::lock::lock_screen(self);
+    }
+
+    /// After unlocking.
+    pub fn unlocked(&self) {
+        self.run_pending_shortcut();
+    }
+
+    /// Android's app shortcuts, as .desktop actions: open the right tab once AdCtrl is unlocked.
+    pub fn shortcut(&self, name: &str) {
+        self.0.pending_shortcut.replace(Some(name.to_string()));
+        if !crate::data::lock::is_locked() && !servers::all().is_empty() {
+            self.run_pending_shortcut();
+        }
+    }
+
+    fn run_pending_shortcut(&self) {
+        if crate::data::lock::is_locked() {
+            return;
+        }
+        let Some(s) = self.0.pending_shortcut.borrow_mut().take() else { return };
+        let w = self.clone();
+        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+            // Back to the tabs first.
+            let home = w.0.nav.find_page("home");
+            if let Some(h) = home {
+                w.0.nav.pop_to_page(&h);
+            }
+            let hooks = w.0.hooks.borrow();
+            let select = hooks.select_tab.clone();
+            match s.as_str() {
+                "pause" => {
+                    if let Some(go) = select {
+                        go("overview");
+                    }
+                    if !w.read_only() {
+                        if let Some(f) = hooks.open_pause.clone() {
+                            f();
+                        }
+                    }
+                }
+                "search" => {
+                    if let Some(go) = select {
+                        go("queries");
+                    }
+                    if let Some(f) = hooks.focus_search.clone() {
+                        f();
+                    }
+                }
+                "blocked" => {
+                    if let Some(go) = select {
+                        go("queries");
+                    }
+                    if let Some(f) = hooks.set_search.clone() {
+                        f(crate::logic::ops::QuerySearch { filter: Some(crate::api::models::QueryFilter::Blocked), ..Default::default() });
+                    }
+                }
+                _ => {
+                    if let Some(go) = select {
+                        go("queries");
+                    }
+                }
+            }
+        });
+    }
+}

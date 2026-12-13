@@ -1,0 +1,388 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Saved servers and the active one (Server.kt, ServerStore.kt, NetworkGuard.kt). Server settings are
+//! plain JSON in ~/.config/adctrl; passwords live in the keyring (oo7), and with the app lock on they
+//! are also sealed with the lock's key (see [`crate::data::lock`]). AdCtrl only ever talks to exactly
+//! the saved address: there is no second or fallback address.
+
+use std::collections::HashMap;
+use std::net::IpAddr;
+use std::path::PathBuf;
+use std::sync::{Mutex, RwLock};
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Server {
+    pub id: String,
+    pub name: String,
+    /// Base address without a path: https://adguard.example.com or http://192.168.1.2:3000.
+    pub url: String,
+    pub username: String,
+    /// SHA-256 fingerprint of the pinned self-signed certificate; empty when trusted normally.
+    pub cert_pin: String,
+    /// Plain HTTP allowed (only for addresses on your own network).
+    pub allow_http: bool,
+    /// Hide every action that changes something, and refuse to send one.
+    pub read_only: bool,
+    /// Last seen AdGuard Home version.
+    pub version: String,
+}
+
+impl Server {
+    pub fn parsed(&self) -> Option<reqwest::Url> {
+        reqwest::Url::parse(&self.url).ok()
+    }
+    pub fn host(&self) -> String {
+        self.parsed().and_then(|u| u.host_str().map(|h| h.trim_matches(['[', ']']).to_string())).unwrap_or_else(|| self.url.clone())
+    }
+    pub fn is_http(&self) -> bool {
+        self.url.starts_with("http://")
+    }
+    /// The first letter of the name, or None (an IP address: the shield shows instead).
+    pub fn initial(&self) -> Option<String> {
+        self.name.trim().chars().next().filter(|c| c.is_alphabetic()).map(|c| c.to_uppercase().to_string())
+    }
+    /// No https://, but http:// stays visible as a warning.
+    pub fn display_url(&self) -> String {
+        self.url.trim_start_matches("https://").to_string()
+    }
+    pub fn agh_version(&self) -> crate::api::AghVersion {
+        crate::api::AghVersion::parse(&self.version)
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Stored {
+    servers: Vec<Server>,
+    active: Option<String>,
+}
+
+static STORE: RwLock<Option<Stored>> = RwLock::new(None);
+
+fn path() -> PathBuf {
+    gtk::glib::user_config_dir().join("adctrl").join("servers.json")
+}
+
+fn with<T>(f: impl FnOnce(&mut Stored) -> T) -> T {
+    let mut g = STORE.write().unwrap();
+    if g.is_none() {
+        *g = Some(std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default());
+    }
+    f(g.as_mut().unwrap())
+}
+
+fn persist(s: &Stored) {
+    let p = path();
+    if let Some(d) = p.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if let Ok(j) = serde_json::to_vec_pretty(s) {
+        let tmp = p.with_extension("tmp");
+        if std::fs::write(&tmp, j).is_ok() {
+            let _ = std::fs::rename(tmp, p);
+        }
+    }
+}
+
+pub fn all() -> Vec<Server> {
+    with(|s| s.servers.clone())
+}
+
+pub fn get(id: &str) -> Option<Server> {
+    with(|s| s.servers.iter().find(|x| x.id == id).cloned())
+}
+
+pub fn active() -> Option<Server> {
+    with(|s| {
+        let id = s.active.clone();
+        s.servers.iter().find(|x| Some(&x.id) == id.as_ref()).or(s.servers.first()).cloned()
+    })
+}
+
+pub fn set_active(id: Option<&str>) {
+    with(|s| {
+        s.active = id.map(str::to_string);
+        persist(s);
+    });
+}
+
+pub fn save(server: &Server) {
+    with(|s| {
+        if let Some(x) = s.servers.iter_mut().find(|x| x.id == server.id) {
+            *x = server.clone();
+        } else {
+            s.servers.push(server.clone());
+        }
+        persist(s);
+    });
+}
+
+pub fn update(id: &str, f: impl FnOnce(&mut Server)) {
+    with(|s| {
+        if let Some(x) = s.servers.iter_mut().find(|x| x.id == id) {
+            f(x);
+            persist(s);
+        }
+    });
+}
+
+pub fn remove(id: &str) {
+    with(|s| {
+        s.servers.retain(|x| x.id != id);
+        if s.active.as_deref() == Some(id) {
+            s.active = s.servers.first().map(|x| x.id.clone());
+        }
+        persist(s);
+    });
+    forget_cached(id);
+}
+
+/// "Forgot PIN?": every server goes.
+pub fn remove_all() {
+    with(|s| {
+        s.servers.clear();
+        s.active = None;
+        persist(s);
+    });
+    *SECRET_CACHE.lock().unwrap() = None;
+}
+
+pub fn new_id() -> String {
+    use rand::RngCore;
+    let mut b = [0u8; 16];
+    rand::thread_rng().fill_bytes(&mut b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h = hex::encode(b);
+    format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
+}
+
+// ---------- Addresses ----------
+
+#[derive(Debug, PartialEq)]
+pub enum AddressProblem {
+    Invalid,
+    HttpPublic,
+}
+
+/// Turns what the user typed into a base URL. No scheme means HTTPS; paths are dropped.
+/// Plain http:// is only accepted for addresses on the user's own network.
+pub fn parse_address(input: &str) -> Result<String, (AddressProblem, Option<String>)> {
+    let text = input.trim().trim_end_matches('/');
+    if text.is_empty() {
+        return Err((AddressProblem::Invalid, None));
+    }
+    let lower = text.to_lowercase();
+    let http = lower.starts_with("http://");
+    let has_scheme = http || lower.starts_with("https://");
+    let with_scheme = if has_scheme { text.to_string() } else { format!("https://{text}") };
+    let Ok(u) = reqwest::Url::parse(&with_scheme) else { return Err((AddressProblem::Invalid, None)) };
+    let Some(host) = u.host_str().filter(|h| !h.is_empty()) else { return Err((AddressProblem::Invalid, None)) };
+    if host.contains(' ') {
+        return Err((AddressProblem::Invalid, None));
+    }
+    let scheme = if http { "http" } else { "https" };
+    let base = match u.port() {
+        Some(p) => format!("{scheme}://{host}:{p}"),
+        None => format!("{scheme}://{host}"),
+    };
+    if http && !is_private_host(host) {
+        return Err((AddressProblem::HttpPublic, Some(base)));
+    }
+    Ok(base)
+}
+
+/// scheme://host:port, what the allowlist works on.
+pub fn origin(u: &reqwest::Url) -> String {
+    format!("{}://{}:{}", u.scheme(), u.host_str().unwrap_or("").to_lowercase(), u.port_or_known_default().unwrap_or(0))
+}
+
+const LOCAL_SUFFIXES: [&str; 5] = [".lan", ".local", ".home.arpa", ".internal", ".ts.net"];
+
+/// Addresses that can only be on the user's own network or tailnet (or this phone itself, where
+/// AdGuard Home can run too).
+pub fn is_private_host(host: &str) -> bool {
+    let h = host.trim_matches(['[', ']']).to_lowercase();
+    if let Ok(ip) = h.parse::<IpAddr>() {
+        return is_private_ip(ip);
+    }
+    if !h.contains('.') {
+        return !h.is_empty();
+    }
+    LOCAL_SUFFIXES.iter().any(|s| h.ends_with(s))
+}
+
+pub fn is_private_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v) => {
+            let [a, b, ..] = v.octets();
+            a == 10 || a == 127 || (a == 172 && (16..=31).contains(&b)) || (a == 192 && b == 168) || (a == 169 && b == 254) || (a == 100 && (64..=127).contains(&b))
+        }
+        IpAddr::V6(v) => {
+            let s = v.segments();
+            v.is_loopback() || (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+// ---------- The host allowlist ----------
+
+static PENDING: Mutex<Option<(String, bool)>> = Mutex::new(None);
+
+/// Server setup may contact the address it's testing, and nothing else that isn't saved.
+pub fn begin_setup(base: &str, allow_http: bool) {
+    if let Ok(u) = reqwest::Url::parse(base) {
+        *PENDING.lock().unwrap() = Some((origin(&u), allow_http));
+    }
+}
+
+pub fn end_setup() {
+    *PENDING.lock().unwrap() = None;
+}
+
+/// None when [u] may be requested, otherwise why not.
+pub fn check_allowed(u: &reqwest::Url) -> Option<crate::api::AghError> {
+    let o = origin(u);
+    let saved = all().into_iter().find(|s| s.parsed().map(|p| origin(&p)) == Some(o.clone()));
+    let pending = PENDING.lock().unwrap().clone().filter(|(po, _)| *po == o);
+    if saved.is_none() && pending.is_none() {
+        return Some(crate::api::AghError::BlockedHost);
+    }
+    if u.scheme() != "https" {
+        let allowed = (saved.map(|s| s.allow_http).unwrap_or(false) || pending.map(|p| p.1).unwrap_or(false)) && is_private_host(u.host_str().unwrap_or(""));
+        if !allowed {
+            return Some(crate::api::AghError::CleartextRefused);
+        }
+    }
+    None
+}
+
+// ---------- Passwords ----------
+
+static SECRET_CACHE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+fn cache_get(id: &str) -> Option<String> {
+    SECRET_CACHE.lock().unwrap().as_ref().and_then(|m| m.get(id).cloned())
+}
+fn cache_put(id: &str, pw: &str) {
+    SECRET_CACHE.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.to_string(), pw.to_string());
+}
+fn forget_cached(id: &str) {
+    if let Some(m) = SECRET_CACHE.lock().unwrap().as_mut() {
+        m.remove(id);
+    }
+}
+/// The app locked: drop every decrypted password from memory.
+pub fn forget_secrets() {
+    *SECRET_CACHE.lock().unwrap() = None;
+}
+
+fn attrs(id: &str) -> HashMap<&'static str, String> {
+    HashMap::from([("application", "com.vknxworks.AdCtrl".to_string()), ("kind", "password".to_string()), ("server", id.to_string())])
+}
+
+async fn keyring() -> Option<oo7::Keyring> {
+    let kr = oo7::Keyring::new().await.ok()?;
+    kr.unlock().await.ok();
+    Some(kr)
+}
+
+/// What's stored for a server: the password, or a sealed one ("vault1:…").
+pub async fn stored_secret(id: &str) -> Option<String> {
+    let kr = keyring().await?;
+    let items = kr.search_items(&attrs(id)).await.ok()?;
+    let s = items.first()?.secret().await.ok()?;
+    String::from_utf8(s.to_vec()).ok()
+}
+
+async fn write_stored(id: &str, value: &str) -> bool {
+    let Some(kr) = keyring().await else { return false };
+    kr.create_item(&format!("AdCtrl: {}", get(id).map(|s| s.name).unwrap_or_default()), &attrs(id), value.as_bytes().to_vec(), true).await.is_ok()
+}
+
+/// The password, empty while it's sealed and AdCtrl is locked.
+pub async fn password(id: &str) -> String {
+    if let Some(p) = cache_get(id) {
+        return p;
+    }
+    let Some(stored) = stored_secret(id).await else { return String::new() };
+    let plain = if crate::data::lock::is_sealed(&stored) { crate::data::lock::open(&stored).unwrap_or_default() } else { stored };
+    if !plain.is_empty() && !crate::data::lock::is_locked() {
+        cache_put(id, &plain);
+    }
+    plain
+}
+
+/// Whether passwords are sealed with the app lock: with the lock on, unless background checks are on.
+pub fn seal_policy() -> bool {
+    let p = crate::data::prefs::load();
+    p.app_lock && !p.polling
+}
+
+/// Saves a password (sealed when the policy says so; never written unsealed when it should be sealed).
+pub async fn save_password(id: &str, pw: &str) {
+    forget_cached(id);
+    if pw.is_empty() {
+        return;
+    }
+    let value = if seal_policy() {
+        match crate::data::lock::seal(pw) {
+            Some(v) => v,
+            None => return,
+        }
+    } else {
+        pw.to_string()
+    };
+    write_stored(id, &value).await;
+}
+
+pub async fn delete_password(id: &str) {
+    forget_cached(id);
+    if let Some(kr) = keyring().await {
+        let _ = kr.delete(&attrs(id)).await;
+    }
+}
+
+/// The password is sealed and AdCtrl is locked: nothing can sign in to this server right now.
+pub async fn sealed_now(id: &str) -> bool {
+    if crate::data::lock::is_open() {
+        return false;
+    }
+    stored_secret(id).await.map(|s| crate::data::lock::is_sealed(&s)).unwrap_or(false)
+}
+
+/// Seals or unseals every saved password to match [seal] (only while unlocked).
+pub async fn apply_sealing(seal: bool) {
+    for s in all() {
+        let Some(stored) = stored_secret(&s.id).await else { continue };
+        let sealed = crate::data::lock::is_sealed(&stored);
+        if sealed == seal {
+            continue;
+        }
+        let clear = if sealed {
+            match crate::data::lock::open(&stored) {
+                Some(c) => c,
+                None => continue,
+            }
+        } else {
+            stored
+        };
+        if clear.is_empty() {
+            continue;
+        }
+        let value = if seal { crate::data::lock::seal(&clear) } else { Some(clear) };
+        if let Some(v) = value {
+            write_stored(&s.id, &v).await;
+        }
+    }
+}
+
+/// "Forgot PIN?": every password in the keyring goes.
+pub async fn delete_all_passwords() {
+    if let Some(kr) = keyring().await {
+        let _ = kr.delete(&HashMap::from([("application", "com.vknxworks.AdCtrl"), ("kind", "password")])).await;
+    }
+    forget_secrets();
+}

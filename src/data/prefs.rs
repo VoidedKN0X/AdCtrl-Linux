@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The app's settings (AppSettings.kt, NotifySettings.kt): a JSON file in ~/.config/adctrl.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+pub const EVENTS: [&str; 5] = ["PROTECTION_OFF", "PAUSED_LONG", "UNREACHABLE", "LISTS_FAILING", "UPDATE"];
+pub const INTERVALS: [u32; 4] = [15, 30, 60, 120];
+pub const PAUSE_LIMITS: [u32; 6] = [15, 30, 60, 120, 240, 480];
+/// Lock again after this many seconds away; -1 only when the app restarts.
+pub const LOCK_TIMEOUTS: [i64; 6] = [0, 60, 300, 900, 3600, -1];
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    // Appearance
+    /// "system", "light", "dark" or "black".
+    pub theme: String,
+    /// The phone's accent colour instead of the Ctrl violet (Android: colour from wallpaper).
+    pub system_accent: bool,
+    /// Solid panels instead of glass.
+    pub reduce_transparency: bool,
+    /// While protection is paused, a notification counts down.
+    pub live_countdown: bool,
+    // Queries
+    pub queries_live: bool,
+    // Privacy and security
+    pub app_lock: bool,
+    pub app_lock_fingerprint: bool,
+    pub lock_timeout: i64,
+    pub lock_changes: bool,
+    /// Kept for settings files from Android; Phosh can't hide windows from screenshots.
+    pub hide_screenshots: bool,
+    pub hide_recents: bool,
+    // Notifications
+    pub polling: bool,
+    pub interval_minutes: u32,
+    pub push: bool,
+    pub events: Vec<String>,
+    pub pause_limit_minutes: u32,
+    /// The ntfy server AdCtrl subscribes to for push (e.g. https://ntfy.sh).
+    pub ntfy_server: String,
+    /// The secret topic of AdCtrl's push address.
+    pub ntfy_topic: String,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            theme: "system".into(),
+            system_accent: false,
+            reduce_transparency: false,
+            live_countdown: true,
+            queries_live: true,
+            app_lock: false,
+            app_lock_fingerprint: false,
+            lock_timeout: 0,
+            lock_changes: false,
+            hide_screenshots: false,
+            hide_recents: false,
+            polling: false,
+            interval_minutes: 15,
+            push: false,
+            events: vec!["PROTECTION_OFF".into(), "PAUSED_LONG".into(), "UNREACHABLE".into()],
+            pause_limit_minutes: 60,
+            ntfy_server: String::new(),
+            ntfy_topic: String::new(),
+        }
+    }
+}
+
+impl Prefs {
+    pub fn on(&self, event: &str) -> bool {
+        self.events.iter().any(|e| e == event)
+    }
+}
+
+fn path() -> PathBuf {
+    gtk::glib::user_config_dir().join("adctrl").join("settings.json")
+}
+
+pub fn load() -> Prefs {
+    let mut p: Prefs = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    if !INTERVALS.contains(&p.interval_minutes) {
+        p.interval_minutes = 15;
+    }
+    if !PAUSE_LIMITS.contains(&p.pause_limit_minutes) {
+        p.pause_limit_minutes = 60;
+    }
+    if !LOCK_TIMEOUTS.contains(&p.lock_timeout) {
+        p.lock_timeout = 0;
+    }
+    p
+}
+
+pub fn save(p: &Prefs) {
+    let path = path();
+    if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if let Ok(j) = serde_json::to_vec_pretty(p) {
+        let tmp = path.with_extension("tmp");
+        if std::fs::write(&tmp, j).is_ok() {
+            let _ = std::fs::rename(tmp, path);
+        }
+    }
+    set_autostart(crate::bg::wanted());
+}
+
+pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
+    let mut p = load();
+    f(&mut p);
+    save(&p);
+    p
+}
+
+/// Runs AdCtrl at login with --background while background checks or timed jobs need it.
+pub fn set_autostart(on: bool) {
+    let dir = gtk::glib::user_config_dir().join("autostart");
+    let file = dir.join("com.vknxworks.AdCtrl.Background.desktop");
+    if !on {
+        let _ = std::fs::remove_file(file);
+        return;
+    }
+    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "adctrl".into());
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(
+        file,
+        format!("[Desktop Entry]\nType=Application\nName=AdCtrl (background checks)\nComment=Checks your AdGuard Home servers and runs timed pauses\nExec={exe} --background\nIcon=com.vknxworks.AdCtrl\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"),
+    );
+}
