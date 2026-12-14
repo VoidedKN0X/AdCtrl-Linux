@@ -93,7 +93,8 @@ row entry, row.entry { box-shadow: none; }
 
 /* The top of a main tab (TabTitle): "AdCtrl" small and muted above the tab's name, actions and the
    profile picture on the right. The Overview shows its name over the server's (OverviewHeader). */
-headerbar.ctrl-tabhead { padding: 14px 16px 10px 16px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
+/* With the header bar's own 6 a side: the wordmark and the profile picture 16 from the edges (Gutter). */
+headerbar.ctrl-tabhead { padding: 14px 10px 10px 10px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-tabhead .round-button, headerbar.ctrl-tabhead .profile-box { margin-left: 8px; }
 .wordmark { font-size: 15px; font-weight: 500; color: var(--ctrl-muted); }
 .tab-title { font-size: 26px; font-weight: 600; letter-spacing: -0.4px; }
@@ -105,7 +106,8 @@ headerbar.ctrl-tabhead .round-button, headerbar.ctrl-tabhead .profile-box { marg
 .profile-dot { min-width: 8px; min-height: 8px; border-radius: 999px; background: var(--ctrl-fixed-accent); border: 2px solid var(--window-bg-color); }
 
 /* Sub screen top bars (ScreenTopBar): a 44 round back button, then the title (20, semibold). */
-headerbar.ctrl-backbar { padding: 12px 16px 8px 16px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
+/* With the header bar's own 6 a side: the back square and the last action 16 from the edges (Gutter). */
+headerbar.ctrl-backbar { padding: 12px 10px 8px 10px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-backbar .round-button.back { margin-right: 14px; }
 headerbar.ctrl-backbar .round-button.end { margin-left: 8px; }
 .back-title { font-size: 20px; font-weight: 600; letter-spacing: -0.2px; }
@@ -158,9 +160,11 @@ list.card-list { background: var(--card-bg-color); border-radius: 28px; padding:
 list.card-list > row { background: transparent; border: none; border-radius: 0; margin: 0; min-height: 0; }
 list.card-list > row:first-child { border-top-left-radius: 28px; border-top-right-radius: 28px; }
 list.card-list > row:last-child { border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
-.top-bar, .top-bar > trough { min-height: 8px; border-radius: 999px; background: var(--ctrl-track); }
-.top-bar > trough > progress { min-height: 8px; border-radius: 999px; background: var(--ctrl-strong); }
-.top-bar.first > trough > progress { background: var(--ctrl-fixed-accent); }
+/* "rank-bar", not "top-bar": libadwaita gives every toolbar view's top bar slot the class "top-bar", so these
+   rules painted every top bar of the app as a grey rounded track. */
+.rank-bar, .rank-bar > trough { min-height: 8px; border-radius: 999px; background: var(--ctrl-track); }
+.rank-bar > trough > progress { min-height: 8px; border-radius: 999px; background: var(--ctrl-strong); }
+.rank-bar.first > trough > progress { background: var(--ctrl-fixed-accent); }
 /* The query log (QueryRow): a flat list with a line between rows. */
 list.flat-list { background: transparent; }
 list.flat-list > row { background: transparent; border: none; border-radius: 0; }

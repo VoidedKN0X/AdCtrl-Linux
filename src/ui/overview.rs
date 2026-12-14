@@ -1161,7 +1161,7 @@ fn top_list(title: &str, entries: &[TopEntry], fmtv: impl Fn(&TopEntry) -> Strin
         value.set_margin_start(12);
         line.append(&value);
         col.append(&line);
-        let bar = gtk::ProgressBar::builder().fraction((e.value / max).clamp(0.02, 1.0)).css_classes(["top-bar"]).build();
+        let bar = gtk::ProgressBar::builder().fraction((e.value / max).clamp(0.02, 1.0)).css_classes(["rank-bar"]).build();
         if i == 0 {
             bar.add_css_class("first");
         }
