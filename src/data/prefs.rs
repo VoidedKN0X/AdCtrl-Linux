@@ -112,7 +112,7 @@ pub fn save(p: &Prefs) {
             let _ = std::fs::rename(tmp, path);
         }
     }
-    set_autostart(crate::bg::wanted());
+    set_autostart(crate::bg::wanted() && !crate::ntfyctrl::in_use());
 }
 
 pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {

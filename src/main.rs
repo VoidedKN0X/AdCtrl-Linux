@@ -3,6 +3,7 @@
 
 mod api;
 mod bg;
+mod ntfyctrl;
 mod data;
 mod i18n;
 mod logic;
@@ -67,6 +68,8 @@ fn main() -> glib::ExitCode {
         let a = app.clone();
         show.connect_activate(move |_, _| activate(&a, true, None));
         app.add_action(&show);
+        // NtfyCtrl wakes AdCtrl for a push or a due check (see ntfyctrl.rs).
+        ntfyctrl::install_action(app, bg::on_wake);
         bg::start(app);
     });
     // The .desktop actions (Android's app shortcuts): adctrl --shortcut pause|queries|search|blocked.

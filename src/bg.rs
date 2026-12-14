@@ -36,7 +36,12 @@ thread_local! {
 /// Whether AdCtrl has to keep running (and start at login): checks on, or a timed job waiting.
 pub fn wanted() -> bool {
     let p = prefs::load();
-    p.polling || !state::scheduled().is_empty() || !state::pause_ends().is_empty()
+    // Handed over to NtfyCtrl, only the timed jobs need AdCtrl running.
+    (p.polling && !crate::ntfyctrl::in_use()) || timed_jobs_waiting()
+}
+
+fn timed_jobs_waiting() -> bool {
+    !state::scheduled().is_empty() || !state::pause_ends().is_empty()
 }
 
 /// Keeps the app running with the window closed while background work is wanted.
@@ -53,8 +58,52 @@ pub fn update_hold() {
             }
         });
     });
-    prefs::set_autostart(want);
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl listens and keeps the time (and starts AdCtrl at login for timed jobs).
+        prefs::set_autostart(false);
+        crate::ntfyctrl::register(&registration(&prefs::load()));
+    } else {
+        crate::ntfyctrl::unregister();
+        prefs::set_autostart(want);
+    }
     sync_push();
+}
+
+/// What NtfyCtrl does for AdCtrl: the push topic and the check interval.
+fn registration(p: &prefs::Prefs) -> crate::ntfyctrl::Registration {
+    let push = if p.push && p.polling { push_address().and_then(|a| crate::ntfyctrl::split_endpoint(&a)) } else { None };
+    crate::ntfyctrl::Registration {
+        name: "AdCtrl",
+        enabled: p.polling || timed_jobs_waiting(),
+        topics: push.into_iter().collect(),
+        check_every_min: if p.polling { p.interval_minutes.max(15) } else { 0 },
+        // At login AdCtrl checked as soon as it had started.
+        first_check_after_s: 20,
+        // A push checks at most once a minute.
+        push_min_gap_s: 60,
+        extra_checks: vec![],
+        // Timed pauses and pause ends run in AdCtrl itself.
+        resident: timed_jobs_waiting(),
+        background_args: vec!["--background".into()],
+        categories: vec![],
+        settings_action: String::new(),
+    }
+}
+
+/// NtfyCtrl woke AdCtrl: a push on its topic (a wake-up call, as from its own stream) or a due check.
+pub fn on_wake(trigger: crate::ntfyctrl::Trigger, work: crate::ntfyctrl::Work) {
+    let p = prefs::load();
+    if matches!(trigger, crate::ntfyctrl::Trigger::Push { .. }) {
+        if !(p.push && p.polling) {
+            return;
+        }
+        let now = now_ms();
+        if now - LAST_PUSH_CHECK.with(|c| c.get()) < 60_000 {
+            return;
+        }
+        LAST_PUSH_CHECK.with(|c| c.set(now));
+    }
+    check_now_then(move || work.finish());
 }
 
 pub fn start(app: &adw::Application) {
@@ -70,7 +119,7 @@ pub fn start(app: &adw::Application) {
 fn tick() {
     timed_jobs();
     let p = prefs::load();
-    if p.polling {
+    if p.polling && !crate::ntfyctrl::in_use() {
         let last = state::check_states().values().map(|s| s.last_check_at).max().unwrap_or(0);
         if now_ms() - last >= p.interval_minutes as i64 * 60_000 - 15_000 {
             check_now();
@@ -84,12 +133,12 @@ fn tick() {
 fn send(key: &str, title: &str, body: &str, urgent: bool) {
     APP.with(|a| {
         if let Some(app) = a.borrow().as_ref() {
-            let n = gio::Notification::new(title);
+            let mut n = crate::ntfyctrl::Note::new(title);
             n.set_body(Some(body));
             n.set_icon(&gio::ThemedIcon::new("com.vknxworks.AdCtrl"));
             n.set_priority(if urgent { gio::NotificationPriority::High } else { gio::NotificationPriority::Normal });
             n.set_default_action("app.show");
-            app.send_notification(Some(key), &n);
+            crate::ntfyctrl::send(app, Some(key), &n);
         }
     });
 }
@@ -97,7 +146,7 @@ fn send(key: &str, title: &str, body: &str, urgent: bool) {
 fn withdraw(key: &str) {
     APP.with(|a| {
         if let Some(app) = a.borrow().as_ref() {
-            app.withdraw_notification(key);
+            crate::ntfyctrl::withdraw(app, key);
         }
     });
 }
@@ -223,10 +272,16 @@ async fn check_one(server: servers::Server, p: prefs::Prefs, prev: state::CheckS
 
 /// Checks every saved server now (reads only).
 pub fn check_now() {
+    check_now_then(|| {});
+}
+
+/// `check_now`, then `done` (also when a check was already running).
+fn check_now_then(done: impl FnOnce() + 'static) {
     if CHECKING.with(|c| c.replace(true)) {
+        done();
         return;
     }
-    rt::spawn_local(async {
+    rt::spawn_local(async move {
         let p = prefs::load();
         let list = servers::all();
         let many = list.len() > 1;
@@ -244,6 +299,7 @@ pub fn check_now() {
             state::save_check_state(&id, &out.state);
         }
         CHECKING.with(|c| c.set(false));
+        done();
     });
 }
 
@@ -275,12 +331,22 @@ thread_local! {
 }
 
 pub fn push_status() -> PushStatus {
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl holds the stream: its state, in the same words.
+        let p = prefs::load();
+        let Some((server, topic)) = push_address().and_then(|a| crate::ntfyctrl::split_endpoint(&a)).filter(|_| p.push && p.polling) else { return PushStatus::Off };
+        return match crate::ntfyctrl::stream_state(&server, &topic).as_deref() {
+            Some("connected") => PushStatus::Connected,
+            Some("waiting") | Some("failed") => PushStatus::Failed("unreachable".into()),
+            _ => PushStatus::Connecting,
+        };
+    }
     PUSH_STATUS.with(|s| s.borrow().clone())
 }
 
 fn sync_push() {
     let p = prefs::load();
-    let want = if p.push && p.polling { push_address() } else { None };
+    let want = if p.push && p.polling && !crate::ntfyctrl::in_use() { push_address() } else { None };
     let current = PUSH_TASK.with(|t| t.borrow().as_ref().map(|(a, _)| a.clone()));
     if want == current {
         return;
@@ -485,12 +551,12 @@ pub fn live_countdown(server_name: Option<&str>, until_ms: i64) {
         Some(name) if p.live_countdown && until_ms > now_ms() => {
             APP.with(|a| {
                 if let Some(app) = a.borrow().as_ref() {
-                    let n = gio::Notification::new(t("Protection paused"));
+                    let mut n = crate::ntfyctrl::Note::new(t("Protection paused"));
                     n.set_body(Some(&format!("{} · {}", f("{server} · back on when the timer ends", &[("server", &name)]), crate::ui::fmt::clock(until_ms))));
                     n.set_icon(&gio::ThemedIcon::new("com.vknxworks.AdCtrl"));
                     n.set_priority(gio::NotificationPriority::Low);
                     n.set_default_action("app.show");
-                    app.send_notification(Some("live-pause"), &n);
+                    crate::ntfyctrl::send(app, Some("live-pause"), &n);
                 }
             });
         }
