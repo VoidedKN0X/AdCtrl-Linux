@@ -21,6 +21,8 @@ install -m 755 adctrl ~/.local/bin/
 sed "s#^Exec=adctrl#Exec=$HOME/.local/bin/adctrl#" com.vknxworks.AdCtrl.desktop > ~/.local/share/applications/com.vknxworks.AdCtrl.desktop
 install -m 644 com.vknxworks.AdCtrl.png ~/.local/share/icons/hicolor/256x256/apps/
 pkill -x adctrl 2>/dev/null || true
+gtk4-update-icon-cache -q -t -f ~/.local/share/icons/hicolor 2>/dev/null || true
+update-desktop-database -q ~/.local/share/applications 2>/dev/null || true
 echo "AdCtrl installed. Open it from the app grid."
 INST
 chmod +x "$R/install.sh"
