@@ -212,3 +212,7 @@ scrolledwindow.section-tabs { box-shadow: inset 0 -1px var(--ctrl-divider); }
 scrolledwindow.section-tabs .chip { background: transparent; border-radius: 0; min-height: 44px; padding: 0 14px; color: var(--ctrl-muted); font-weight: 600; }
 scrolledwindow.section-tabs .chip:checked { background: transparent; color: var(--accent-color); box-shadow: inset 0 -3px var(--accent-color); }
 scrolledwindow.section-tabs > viewport > box { margin: 0 12px; }
+/* No blur (Reduce transparency, cairo, slow frames): the solid bar tone (blurbar.rs). */
+.ctrl-tabbar.solid { background: var(--ctrl-highest); }
+/* What the tab bar blurs has the window's own background, so the page never shows through sharp. */
+.blur-source { background: var(--window-bg-color); }
