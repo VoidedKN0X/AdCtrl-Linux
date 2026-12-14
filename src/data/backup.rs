@@ -98,7 +98,7 @@ pub fn current() -> SettingsBackup {
         created_at: now,
         settings: BackupSettings {
             theme: Some(theme_to_file(&p.theme).into()),
-            dynamic_color: Some(p.system_accent),
+            dynamic_color: Some(p.legacy_dynamic_color),
             hide_screenshots: Some(p.hide_screenshots),
             hide_recents: Some(p.hide_recents),
             queries_live: Some(p.queries_live),
@@ -150,7 +150,7 @@ pub fn apply(b: &SettingsBackup, add: &[BackupServer]) -> usize {
             p.theme = t.into();
         }
         if let Some(d) = s.dynamic_color {
-            p.system_accent = d;
+            p.legacy_dynamic_color = d;
         }
         // Hiding can be switched on by a file, never off.
         p.hide_screenshots |= s.hide_screenshots == Some(true);

@@ -120,6 +120,7 @@
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way back in is to add your servers again.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Als je ze vergeet, kun je alleen nog binnen door je servers opnieuw toe te voegen.",
 "At least {n} digits, separate from your phone's PIN": "Minstens {n} cijfers, los van de pincode van je telefoon",
 "Average processing time": "Gemiddelde verwerkingstijd",
+"Back": "Terug",
 "Back on by itself in {time}": "Gaat vanzelf weer aan over {time}",
 "Background checks": "Achtergrondcontroles",
 "Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.": "Achtergrondcontroles staan aan, dus die kunnen nog aanmelden terwijl AdCtrl vergrendeld is: je serverwachtwoorden zijn dan alleen versleuteld met de sleutelbos, zoals zonder app-vergrendeling. Zet achtergrondcontroles uit in Meldingen om ze ook met je pincode te verzegelen. AdCtrl heeft geen analytics of tracking.",

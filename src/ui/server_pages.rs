@@ -132,10 +132,11 @@ pub fn dhcp(win: &Window) -> adw::NavigationPage {
     let col = column();
     col.append(&spinner());
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    let add = gtk::Button::builder().icon_name("list-add-symbolic").tooltip_text(t("Add static lease")).visible(false).build();
+    let hb = BackBar::new(t("DHCP"));
+    let add = round_button("list-add-symbolic", t("Add static lease"));
+    add.set_visible(false);
     hb.pack_end(&add);
-    tv.add_top_bar(&hb);
+    tv.add_top_bar(&hb.hb);
     tv.set_content(Some(&scrolled(&col)));
     let page = adw::NavigationPage::builder().title(t("DHCP")).child(&tv).build();
     let (w, c) = (win.clone(), col.clone());

@@ -168,7 +168,7 @@ pub fn put_pause_end(id: &str, e: Option<PauseEnd>) {
 // ---------- The password copy for ending client pauses (PauseSecrets.kt) ----------
 
 fn secret_attrs(id: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", "com.vknxworks.AdCtrl".to_string()), ("kind", "pause-end".to_string()), ("server", id.to_string())])
+    HashMap::from([("application", crate::app_id().to_string()), ("kind", "pause-end".to_string()), ("server", id.to_string())])
 }
 
 /// Keeps [password] for the pause-end job of [id], while a client pause is active.
@@ -198,6 +198,6 @@ pub async fn clear_pause_secret(id: &str) {
 
 pub async fn clear_all_pause_secrets() {
     if let Ok(kr) = oo7::Keyring::new().await {
-        let _ = kr.delete(&HashMap::from([("application", "com.vknxworks.AdCtrl"), ("kind", "pause-end")])).await;
+        let _ = kr.delete(&HashMap::from([("application", crate::app_id()), ("kind", "pause-end")])).await;
     }
 }

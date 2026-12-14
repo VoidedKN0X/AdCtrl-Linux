@@ -13,13 +13,7 @@ const REPO_URL: &str = "https://github.com/VoidedKN0X/AdCtrl-Linux";
 const ISSUES_URL: &str = "https://github.com/VoidedKN0X/AdCtrl-Linux/issues";
 const LICENCE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
 
-/// A pushed page with a header (ScreenTopBar).
-pub fn sub_page(title: &str, child: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
-    let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
-    tv.set_content(Some(child));
-    adw::NavigationPage::builder().title(title).child(&tv).build()
-}
+pub use crate::ui::widgets::sub_page;
 
 /// For checking screens on a device (ADCTRL_PAGE).
 pub fn open_named(w: &Window, name: &str) {
@@ -45,17 +39,26 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let col = column();
     let server = win.server();
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let tile = gtk::Label::builder().label(server.as_ref().and_then(|s| s.initial()).unwrap_or_else(|| "◆".into())).css_classes(["avatar-tile"]).build();
+    // The server's initial, else the account picture, or the server icon while not connected.
+    let tile: gtk::Widget = match server.as_ref().map(|s| s.initial()) {
+        Some(Some(i)) => gtk::Label::builder().label(i).css_classes(["avatar-tile"]).build().upcast(),
+        other => {
+            let i = gtk::Image::from_icon_name(if other.is_none() { "network-server-symbolic" } else { "avatar-default-symbolic" });
+            i.set_pixel_size(32);
+            i.add_css_class("avatar-tile");
+            i.upcast()
+        }
+    };
     head.append(&tile);
     let info = vbox(4);
     info.set_valign(gtk::Align::Center);
     match &server {
         None => {
-            info.append(&label(t("Not connected"), &["title-2"]));
+            info.append(&label(t("Not connected"), &["you-name"]));
             info.append(&label(t("Add your AdGuard Home server to get started."), &["dim-label"]));
         }
         Some(s) => {
-            info.append(&label(&s.name, &["title-2"]));
+            info.append(&label(&s.name, &["you-name"]));
             info.append(&label(&s.display_url(), &["data"]));
             let ver = win.connection().status.map(|x| x.version).unwrap_or(s.version.clone());
             let mut parts = vec![];

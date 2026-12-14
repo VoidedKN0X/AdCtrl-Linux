@@ -17,8 +17,14 @@ pub struct Prefs {
     // Appearance
     /// "system", "light", "dark" or "black".
     pub theme: String,
-    /// The phone's accent colour instead of the Ctrl violet (Android: colour from wallpaper).
-    pub system_accent: bool,
+    /// "Colour from wallpaper" (on by default since Ctrl Island): the tones come from the phone's
+    /// accent colour instead of AdCtrl's green. A new key, so the old switch (off by default before)
+    /// doesn't carry over, as on Android.
+    pub wallpaper_colour: bool,
+    /// The settings file's "dynamic_color": the old switch, which no longer changes anything. Kept
+    /// so export and import carry it like Android does.
+    #[serde(rename = "system_accent")]
+    pub legacy_dynamic_color: bool,
     /// Solid panels instead of glass.
     pub reduce_transparency: bool,
     /// While protection is paused, a notification counts down.
@@ -49,7 +55,8 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             theme: "system".into(),
-            system_accent: false,
+            wallpaper_colour: true,
+            legacy_dynamic_color: false,
             reduce_transparency: false,
             live_countdown: true,
             queries_live: true,
@@ -119,6 +126,10 @@ pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
 pub fn set_autostart(on: bool) {
     let dir = gtk::glib::user_config_dir().join("autostart");
     let file = dir.join("com.vknxworks.AdCtrl.Background.desktop");
+    if crate::test_mode() {
+        // Test runs never start at login.
+        return;
+    }
     if !on {
         let _ = std::fs::remove_file(file);
         return;

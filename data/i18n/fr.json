@@ -120,6 +120,7 @@
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way back in is to add your servers again.": "Au moins {n} chiffres, différent du code PIN de votre téléphone. Si vous l’oubliez, la seule solution est d’ajouter à nouveau vos serveurs.",
 "At least {n} digits, separate from your phone's PIN": "Au moins {n} chiffres, distinct du code PIN de votre téléphone",
 "Average processing time": "Temps de traitement moyen",
+"Back": "Retour",
 "Back on by itself in {time}": "Se réactive d’elle-même dans {time}",
 "Background checks": "Vérifications en arrière-plan",
 "Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.": "Les vérifications en arrière-plan sont activées : elles peuvent donc se connecter pendant qu'AdCtrl est verrouillé, et vos mots de passe de serveur ne sont alors chiffrés qu'avec le trousseau, comme sans verrouillage de l'app. Désactivez les vérifications en arrière-plan dans Notifications pour qu'ils soient aussi scellés par votre code PIN. AdCtrl ne contient ni statistiques d'usage ni pistage.",

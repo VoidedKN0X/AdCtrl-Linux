@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod clients;
+pub mod egg;
 pub mod dns;
 pub mod filters;
 pub mod fmt;

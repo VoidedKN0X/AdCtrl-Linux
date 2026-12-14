@@ -35,6 +35,8 @@ struct Inner {
     win: adw::ApplicationWindow,
     nav: adw::NavigationView,
     toasts: adw::ToastOverlay,
+    /// Above everything: where the easter eggs play.
+    layer: gtk::Overlay,
     connection: RefCell<Connection>,
     listeners: RefCell<Vec<Box<dyn Fn(&Connection) -> bool>>>,
     hooks: RefCell<Hooks>,
@@ -50,7 +52,9 @@ impl Window {
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
-        let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        let layer = gtk::Overlay::new();
+        layer.set_child(Some(&toasts));
+        let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&layer).build();
         win.connect_close_request(|w| {
             if crate::bg::wanted() {
                 // Background checks and timed jobs keep running; the app locks.
@@ -75,6 +79,7 @@ impl Window {
             win,
             nav,
             toasts,
+            layer,
             connection: RefCell::new(Connection::default()),
             listeners: RefCell::new(vec![]),
             hooks: RefCell::new(Hooks::default()),
@@ -93,6 +98,9 @@ impl Window {
     }
     pub fn widget(&self) -> &adw::ApplicationWindow {
         &self.0.win
+    }
+    pub fn layer(&self) -> &gtk::Overlay {
+        &self.0.layer
     }
     pub fn nav(&self) -> &adw::NavigationView {
         &self.0.nav

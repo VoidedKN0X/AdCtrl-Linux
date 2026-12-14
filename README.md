@@ -3,7 +3,10 @@
 A native GTK4/libadwaita version of [AdCtrl](https://github.com/VoidedKN0X/AdCtrl), the app that
 controls your [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) DNS server, for Linux
 phones (postmarketOS/Alpine, Phosh). Written in Rust against AdGuard Home's REST API, with the
-Ctrl series look of the Android app. No Android runtime, no emulation, no web view.
+Android app's **Ctrl Tonal** look: every screen built from deep tones of one colour family (soft
+light ones in light mode) taken from your phone's accent colour or AdCtrl's own green, solid
+rounded cards, a floating pill tab bar and the system's own fonts. No Android runtime, no
+emulation, no web view.
 
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
@@ -24,7 +27,8 @@ username and password you sign in with there. AdGuard Home v0.107.37 or newer.
 
 Everything AdCtrl for Android does, on a Linux phone:
 
-**Overview**: the share of queries blocked with its graph, a big protection switch with pause for
+**Overview**: the share of queries blocked as one big number that counts up, with a "live" chip
+and a chart that draws itself in, a protection card in the accent colour with its switch with pause for
 30 seconds up to 8 hours (with a countdown) or until turned back on, **pause at a set time** (once
 or every day, sent by the phone; AdGuard Home switches protection back on by itself), statistics
 for the last day to 90 days, queries vs. blocked over time, top domains, blocked domains, clients
@@ -82,8 +86,9 @@ away or only at restart, **Confirm changes** before anything changes on a server
 **Everything else**: export and import of AdCtrl's settings and server list (the Android app's file
 format; passwords and certificates are never in the file), the app shortcuts as launcher actions
 (Pause protection, Query log, Search the query log, Blocked queries), System/Light/Dark/Black
-themes, colour from the system accent, reduce transparency, tablet layout, and English, Dutch,
-French and German following the phone's language.
+themes, **Colour from wallpaper** (all tones from the phone's accent colour; on by default),
+**Reduce transparency**, **Live countdown**, tablet layout, two small easter eggs, and English,
+Dutch, French and German following the phone's language.
 
 ### Push through ntfy
 
@@ -103,6 +108,7 @@ scripts/build-phone.sh --release                 # cross-build for the phone
 PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
 scripts/make-release.sh                          # the release tarball
 cargo run                                        # run on this computer for testing
+python3 -I scripts/make-icon.py <AdCtrl>/app/src/main/res/ data/icons/com.vknxworks.AdCtrl.png night
 ```
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <AdCtrl>/app/src/main/res`
@@ -110,11 +116,18 @@ Translations come from the Android app's strings: `python3 -I scripts/i18n.py ta
 
 License: GPL-3.0-only, like AdCtrl.
 
+For checking screens without touching real data: `ADCTRL_TEST=1` runs a separate instance (its own
+app id and keyring items); `ADCTRL_TAB`, `ADCTRL_PAGE`, `ADCTRL_SECTION`, `ADCTRL_OPEN`,
+`ADCTRL_FILL`, `ADCTRL_SCROLL` and `ADCTRL_EGG=404|confetti` open screens directly or play an easter egg.
+
 Not possible on Phosh: **Hide in screenshots** and **Hide in recent apps** (apps can't hide
 themselves from screenshots or the app switcher there), the Android battery-optimisation advice
 (Linux has no per-app battery limits; AdCtrl keeps running in the background and starts at login
 while background checks or timed jobs need it), Android 16 Live Updates in the status bar (the live
-countdown is a regular notification), hiding notification text on the lock screen (that's Phosh's
+countdown is a regular notification), blurring what scrolls under the tab bar (GTK has no
+backdrop blur, so the bar is see-through without blur, and the Overview's header is solid), the
+wallpaper's full Material You scheme (Phosh offers one accent colour, so "Colour from wallpaper"
+works the tones out from it, as Android does for its own colour), hiding notification text on the lock screen (that's Phosh's
 own setting), confirming "Forgot PIN?" with the phone's screen lock (no such prompt for apps), and
 the Android Keystore/StrongBox (passwords and keys live in the keyring, gnome-keyring, instead). On
 Android the ntfy app receives pushes; here AdCtrl subscribes to the ntfy server itself, so it does

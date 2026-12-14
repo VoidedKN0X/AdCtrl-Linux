@@ -48,13 +48,13 @@ fn build(win: &Window, col: &gtk::Box) {
         prefs::update(|p| p.theme = c.clone());
         crate::theme::apply(&c);
     }));
-    g.add(&switch_row(t("Colour from wallpaper"), Some(t("Take all the app's colours and tones from your wallpaper")), Some("applications-graphics-symbolic"), p.system_accent, |on| {
-        let p = prefs::update(|p| p.system_accent = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
+    g.add(&switch_row(t("Colour from wallpaper"), Some(t("Take all the app's colours and tones from your wallpaper")), Some("applications-graphics-symbolic"), p.wallpaper_colour, |on| {
+        let p = prefs::update(|p| p.wallpaper_colour = on);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
     g.add(&switch_row(t("Reduce transparency"), Some(t("Solid header and tab bar, nothing blurred")), Some("view-dual-symbolic"), p.reduce_transparency, |on| {
         let p = prefs::update(|p| p.reduce_transparency = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
     g.add(&switch_row(t("Live countdown"), Some(t("While protection is paused, count down in the status bar and on the lock screen")), Some("alarm-symbolic"), p.live_countdown, |on| {
         prefs::update(|p| p.live_countdown = on);
@@ -342,7 +342,7 @@ pub fn import(win: &Window) {
             let n = backup::apply(&b, &plan.to_add);
             let p = prefs::load();
             crate::theme::apply(&p.theme);
-            crate::theme::set_options(p.system_accent, p.reduce_transparency);
+            crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
             w2.toast(&if n > 0 { f("Settings imported. Servers added: {count}. Enter each one's password under Servers.", &[("count", &n)]) } else { t("Settings imported").into() });
             if n > 0 {
                 w2.show_main();

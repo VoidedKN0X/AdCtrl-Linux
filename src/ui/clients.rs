@@ -90,7 +90,7 @@ fn items(d: &ClientsData) -> Vec<Item> {
 pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let outer = vbox(4);
     if !win.read_only() {
-        let add = gtk::Button::builder().icon_name("list-add-symbolic").tooltip_text(t("Add client")).build();
+        let add = round_button("list-add-symbolic", t("Add client"));
         let w = win.clone();
         add.connect_clicked(move |_| {
             let tags = cached(&w).map(|d| d.supported_tags).unwrap_or_default();
@@ -115,8 +115,8 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
         header.pack_end(&add);
     }
     let banner = vbox(0);
-    banner.set_margin_start(12);
-    banner.set_margin_end(12);
+    banner.set_margin_start(16);
+    banner.set_margin_end(16);
     outer.append(&banner);
     {
         let (b, w) = (banner.clone(), win.clone());
@@ -133,12 +133,12 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
         });
     }
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search names, addresses or tags")).build();
-    search.set_margin_start(12);
-    search.set_margin_end(12);
+    search.set_margin_start(16);
+    search.set_margin_end(16);
     outer.append(&search);
     let chips_box = vbox(0);
-    chips_box.set_margin_start(12);
-    chips_box.set_margin_end(12);
+    chips_box.set_margin_start(16);
+    chips_box.set_margin_end(16);
     outer.append(&chips_box);
     let col = column();
     outer.append(&scrolled(&col));

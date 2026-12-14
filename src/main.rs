@@ -15,17 +15,50 @@ use gtk::{gio, glib};
 
 pub const APP_ID: &str = "com.vknxworks.AdCtrl";
 
+/// The app id; test runs (ADCTRL_TEST=1) have their own, so they never talk to the real instance and
+/// keep their own keyring items.
+pub fn app_id() -> &'static str {
+    if test_mode() { "com.vknxworks.AdCtrl.Test" } else { APP_ID }
+}
+
+pub fn test_mode() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::env::var("ADCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+}
+
+/// A light tick through feedbackd (Phosh's haptics), like Android's haptic feedback.
+pub fn haptic(event: &'static str) {
+    thread_local! {
+        static FEEDBACK: std::cell::RefCell<Option<gio::DBusProxy>> = const { std::cell::RefCell::new(None) };
+    }
+    let have = FEEDBACK.with(|f| f.borrow().clone());
+    let send = move |p: &gio::DBusProxy| {
+        let hints = glib::VariantDict::new(None).end();
+        p.call("TriggerFeedback", Some(&(app_id(), event, hints, -1i32).to_variant()), gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
+    };
+    match have {
+        Some(p) => send(&p),
+        None => {
+            gio::DBusProxy::for_bus(gio::BusType::Session, gio::DBusProxyFlags::DO_NOT_LOAD_PROPERTIES | gio::DBusProxyFlags::DO_NOT_CONNECT_SIGNALS, None, "org.sigxcpu.Feedback", "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", gio::Cancellable::NONE, move |r| {
+                if let Ok(p) = r {
+                    send(&p);
+                    FEEDBACK.with(|f| f.replace(Some(p)));
+                }
+            });
+        }
+    }
+}
+
 fn main() -> glib::ExitCode {
     let _ = rt::rt();
     gio::resources_register_include!("adctrl.gresource").expect("bundled resources");
-    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
+    let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/AdCtrl/icons");
         }
         let p = data::prefs::load();
-        theme::init("/com/vknxworks/AdCtrl", &p.theme);
-        theme::set_options(p.system_accent, p.reduce_transparency);
+        theme::init("/com/vknxworks/AdCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();
         quit.connect_activate(move |_, _| a.quit());

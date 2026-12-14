@@ -33,8 +33,8 @@ pub fn scrolled(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
 
 pub fn column() -> gtk::Box {
     let b = vbox(12);
-    b.set_margin_start(12);
-    b.set_margin_end(12);
+    b.set_margin_start(16);
+    b.set_margin_end(16);
     b.set_margin_top(8);
     b.set_margin_bottom(24);
     b
@@ -54,16 +54,22 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     if let Some(f) = footer {
         let l = label(f, &["dim-label", "caption"]);
         l.set_margin_top(8);
-        l.set_margin_start(6);
-        l.set_margin_end(6);
         g.add(&l);
     }
     g
 }
 
+/// A row's icon in its circle (GroupRow: 40, one tone up, the icon 20 in the accent).
+pub fn row_tile(name: &str) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(name);
+    i.add_css_class("row-tile");
+    i.set_valign(gtk::Align::Center);
+    i
+}
+
 fn icon(row: &adw::ActionRow, name: Option<&str>, class: Option<&str>) {
     if let Some(n) = name {
-        let i = gtk::Image::from_icon_name(n);
+        let i = row_tile(n);
         if let Some(c) = class {
             i.add_css_class(c);
         }
@@ -121,10 +127,12 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
         r.set_subtitle_lines(0);
     }
     if let Some(n) = icon_name {
-        r.add_prefix(&gtk::Image::from_icon_name(n));
+        r.add_prefix(&row_tile(n));
     }
     r.connect_active_notify(move |r| {
         if r.widget_name() != "quiet" {
+            // The phone ticks (on) or clicks (off), like CtrlSwitch.
+            crate::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
             on(r.is_active());
         }
     });
@@ -138,21 +146,40 @@ pub fn set_quietly(r: &adw::SwitchRow, on: bool) {
     r.set_widget_name("");
 }
 
-/// A choice from a list (GroupChoice): shows the current one, picks from a popover list.
-pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, String)>, selected: Option<T>, icon_name: Option<&str>, on: impl Fn(T) + 'static) -> adw::ComboRow {
-    let names: Vec<&str> = options.iter().map(|(_, n)| n.as_str()).collect();
-    let model = gtk::StringList::new(&names);
-    let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&model).build();
-    r.set_title_lines(0);
-    if let Some(n) = icon_name {
-        r.add_prefix(&gtk::Image::from_icon_name(n));
-    }
-    let idx = selected.and_then(|s| options.iter().position(|(v, _)| *v == s)).unwrap_or(gtk::INVALID_LIST_POSITION as usize);
-    r.set_selected(idx as u32);
-    r.connect_selected_notify(move |r| {
-        if let Some((v, _)) = options.get(r.selected() as usize) {
-            on(v.clone());
+/// A choice from a list (GroupChoice): shows the current one under its title; tapping opens a sheet
+/// to pick another (ChoiceSheet), the current one in the accent with a check mark.
+pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, String)>, selected: Option<T>, icon_name: Option<&str>, on: impl Fn(T) + 'static) -> adw::ActionRow {
+    let current = selected.as_ref().and_then(|s| options.iter().find(|(v, _)| v == s)).map(|(_, n)| n.clone()).unwrap_or_default();
+    let r = row(title, Some(&current), icon_name);
+    r.set_activatable(true);
+    r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    let state = Rc::new((std::cell::RefCell::new(selected), options, on, title.to_string()));
+    r.connect_activated(move |r| {
+        let st = state.clone();
+        let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+        let dialog: Rc<std::cell::RefCell<Option<adw::Dialog>>> = Rc::new(std::cell::RefCell::new(None));
+        for (v, name) in st.1.iter() {
+            let item = adw::ActionRow::builder().title(glib::markup_escape_text(name)).activatable(true).build();
+            item.set_title_lines(0);
+            if st.0.borrow().as_ref() == Some(v) {
+                item.add_css_class("selected-choice");
+                item.add_suffix(&gtk::Image::builder().icon_name("object-select-symbolic").css_classes(["accent"]).build());
+            }
+            let (st2, d2, v2, name2, row) = (st.clone(), dialog.clone(), v.clone(), name.clone(), r.clone());
+            item.connect_activated(move |_| {
+                if let Some(d) = d2.borrow().as_ref() {
+                    d.close();
+                }
+                st2.0.replace(Some(v2.clone()));
+                row.set_subtitle(&glib::markup_escape_text(&name2));
+                (st2.2)(v2.clone());
+            });
+            list.append(&item);
         }
+        list.set_margin_start(16);
+        list.set_margin_end(16);
+        list.set_margin_bottom(16);
+        dialog.replace(Some(sheet(r, &st.3, &list)));
     });
     r
 }
@@ -187,11 +214,10 @@ pub fn chip_row<T: Clone + PartialEq + 'static>(items: Vec<(T, String)>, selecte
     b
 }
 
+/// The main action (CtrlButton: a 56 tall strong pill), or a secondary one (a raised pill).
 pub fn pill(text: &str, suggested: bool, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().label(text).css_classes(["pill"]).build();
-    if suggested {
-        b.add_css_class("suggested-action");
-    }
+    b.add_css_class(if suggested { "suggested-action" } else { "secondary" });
     b.connect_clicked(on);
     b
 }
@@ -204,8 +230,59 @@ pub fn button(text: &str, icon_name: Option<&str>, on: impl Fn(&gtk::Button) + '
         }
         None => gtk::Button::with_label(text),
     };
+    // CtrlSecondaryButton: a raised pill without a border.
+    b.add_css_class("secondary");
     b.connect_clicked(on);
     b
+}
+
+/// CtrlSquareButton: a 44 round icon button in the raised tone (back, actions in the tab tops).
+pub fn round_button(icon_name: &str, tooltip: &str) -> gtk::Button {
+    let b = gtk::Button::builder().icon_name(icon_name).tooltip_text(tooltip).css_classes(["round-button"]).valign(gtk::Align::Center).build();
+    b.update_property(&[gtk::accessible::Property::Label(tooltip)]);
+    b
+}
+
+/// A pushed screen's top bar (ScreenTopBar): a 44 round back button, then the title (20, semibold)
+/// on the left, and actions on the right ([pack_end]).
+#[derive(Clone)]
+pub struct BackBar {
+    pub hb: adw::HeaderBar,
+    title: gtk::Label,
+}
+
+impl BackBar {
+    pub fn new(title: &str) -> BackBar {
+        let hb = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+        hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+        let back = round_button("go-previous-symbolic", t("Back"));
+        back.add_css_class("back");
+        back.set_action_name(Some("navigation.pop"));
+        hb.pack_start(&back);
+        let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
+        hb.pack_start(&tl);
+        let me = BackBar { hb, title: tl };
+        me.set_title(title);
+        me
+    }
+
+    pub fn set_title(&self, text: &str) {
+        self.title.set_label(text);
+        self.title.set_visible(!text.is_empty());
+    }
+
+    pub fn pack_end(&self, w: &impl IsA<gtk::Widget>) {
+        w.add_css_class("end");
+        self.hb.pack_end(w);
+    }
+}
+
+/// A pushed page with its top bar (ScreenTopBar).
+pub fn sub_page(title: &str, child: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&BackBar::new(title).hb);
+    tv.set_content(Some(child));
+    adw::NavigationPage::builder().title(title).child(&tv).build()
 }
 
 pub fn flat(text: &str, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
@@ -258,12 +335,14 @@ pub fn confirm(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, confirm_
 /// A bottom sheet on the phone (CtrlSheet): a dialog with a title and scrolling content.
 pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk::Widget>) -> adw::Dialog {
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    hb.set_title_widget(Some(&adw::WindowTitle::new(title, "")));
+    let hb = adw::HeaderBar::builder().show_title(false).build();
+    // The sheet's title on the left, 20 and semibold, as on Android.
+    let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["sheet-title"]).margin_start(8).build();
+    hb.pack_start(&tl);
     tv.add_top_bar(&hb);
     let s = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).child(content).build();
     tv.set_content(Some(&s));
-    let d = adw::Dialog::builder().child(&tv).content_width(480).build();
+    let d = adw::Dialog::builder().child(&tv).content_width(480).title(title).css_classes(["ctrl-sheet"]).build();
     d.present(Some(parent));
     d
 }

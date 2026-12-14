@@ -120,6 +120,7 @@
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way back in is to add your servers again.": "Mindestens {n} Ziffern, anders als die PIN deines Handys. Wenn du sie vergisst, kommst du nur wieder rein, indem du deine Server neu hinzufügst.",
 "At least {n} digits, separate from your phone's PIN": "Mindestens {n} Ziffern, unabhängig von der PIN deines Handys",
 "Average processing time": "Durchschnittliche Verarbeitungszeit",
+"Back": "Zurück",
 "Back on by itself in {time}": "Wieder an in {time}",
 "Background checks": "Prüfungen im Hintergrund",
 "Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.": "Hintergrundprüfungen sind an, sie können sich also anmelden, während AdCtrl gesperrt ist: Deine Server-Passwörter sind dann nur mit dem Schlüsselbund verschlüsselt, wie ohne App-Sperre. Schalte die Hintergrundprüfungen unter Benachrichtigungen aus, damit sie auch mit deiner PIN versiegelt bleiben. AdCtrl hat keine Analysen und kein Tracking.",

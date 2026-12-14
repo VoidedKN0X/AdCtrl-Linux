@@ -280,7 +280,7 @@ pub fn forget_secrets() {
 }
 
 fn attrs(id: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", "com.vknxworks.AdCtrl".to_string()), ("kind", "password".to_string()), ("server", id.to_string())])
+    HashMap::from([("application", crate::app_id().to_string()), ("kind", "password".to_string()), ("server", id.to_string())])
 }
 
 async fn keyring() -> Option<oo7::Keyring> {
@@ -382,7 +382,7 @@ pub async fn apply_sealing(seal: bool) {
 /// "Forgot PIN?": every password in the keyring goes.
 pub async fn delete_all_passwords() {
     if let Some(kr) = keyring().await {
-        let _ = kr.delete(&HashMap::from([("application", "com.vknxworks.AdCtrl"), ("kind", "password")])).await;
+        let _ = kr.delete(&HashMap::from([("application", crate::app_id()), ("kind", "password")])).await;
     }
     forget_secrets();
 }

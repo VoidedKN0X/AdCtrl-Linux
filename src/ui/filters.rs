@@ -43,8 +43,8 @@ struct View {
 pub fn view(win: &Window) -> gtk::Widget {
     let outer = vbox(4);
     let banner = vbox(0);
-    banner.set_margin_start(12);
-    banner.set_margin_end(12);
+    banner.set_margin_start(16);
+    banner.set_margin_end(16);
     outer.append(&banner);
     {
         let (b, w) = (banner.clone(), win.clone());
@@ -80,9 +80,9 @@ pub fn view(win: &Window) -> gtk::Widget {
             load(&v2);
         },
     );
-    tabs.set_margin_start(12);
-    tabs.set_margin_end(12);
     tabs.set_margin_top(4);
+    // A scrollable tab row (PrimaryScrollableTabRow): the open section in the accent, underlined.
+    tabs.add_css_class("section-tabs");
     outer.append(&tabs);
     outer.append(&v.content);
     let v3 = v.clone();
@@ -514,8 +514,8 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     let sid = v.win.server().map(|s| s.id).unwrap_or_default();
     let draft = DRAFT.with(|d| d.borrow().clone()).filter(|(id, _)| *id == sid).map(|d| d.1);
     let outer = vbox(6);
-    outer.set_margin_start(12);
-    outer.set_margin_end(12);
+    outer.set_margin_start(16);
+    outer.set_margin_end(16);
     outer.set_margin_top(6);
     outer.set_vexpand(true);
     let bar = hbox(2);

@@ -75,11 +75,15 @@ struct View {
     banner: gtk::Box,
     content: gtk::Box,
     live: RefCell<Vec<(gtk::Label, Box<dyn Fn() -> String>)>>,
-    title: adw::WindowTitle,
+    subtitle: gtk::Label,
+    /// The share last shown in the hero, so the number only counts up when it changes.
+    shown_share: Cell<f64>,
+    /// How many points the hero chart had, so it only draws itself in when that changes.
+    shown_points: Cell<usize>,
     rendered_for: Cell<i64>,
 }
 
-pub fn view(win: &Window, header: &adw::HeaderBar, title: &adw::WindowTitle) -> gtk::Widget {
+pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label) -> gtk::Widget {
     let outer = vbox(0);
     let banner = column();
     banner.set_margin_bottom(0);
@@ -87,8 +91,14 @@ pub fn view(win: &Window, header: &adw::HeaderBar, title: &adw::WindowTitle) -> 
     let col = vbox(0);
     col.append(&banner);
     col.append(&content);
-    outer.append(&scrolled(&col));
-    let v = Rc::new(View { win: win.clone(), banner, content, live: RefCell::new(vec![]), title: title.clone(), rendered_for: Cell::new(0) });
+    let sc = scrolled(&col);
+    outer.append(&sc);
+    // For checking screens on a device: ADCTRL_SCROLL=<pixels> scrolls the Overview down.
+    if let Some(y) = std::env::var("ADCTRL_SCROLL").ok().and_then(|y| y.parse::<f64>().ok()) {
+        let sc = sc.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(2500), move || sc.vadjustment().set_value(y));
+    }
+    let v = Rc::new(View { win: win.clone(), banner, content, live: RefCell::new(vec![]), subtitle: subtitle.clone(), shown_share: Cell::new(-1.0), shown_points: Cell::new(0), rendered_for: Cell::new(0) });
     // Switching servers shows that server's last known state, then refreshes.
     let server = win.server();
     let sid = server.as_ref().map(|s| s.id.clone()).unwrap_or_default();
@@ -116,8 +126,17 @@ pub fn view(win: &Window, header: &adw::HeaderBar, title: &adw::WindowTitle) -> 
     }
     render(&v);
     refresh(&v, false);
+    {
+        // The charts are drawn in the palette's colours: draw them again when it changes.
+        let weak = Rc::downgrade(&v);
+        crate::theme::on_change(move || {
+            if let Some(v) = weak.upgrade() {
+                render(&v);
+            }
+        });
+    }
     // Android's pull to refresh: everything, and AdGuard Home's version check now.
-    let rb = gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text(t("Check again")).build();
+    let rb = round_button("view-refresh-symbolic", t("Check again"));
     let v2 = v.clone();
     rb.connect_clicked(move |_| refresh(&v2, true));
     header.pack_end(&rb);
@@ -130,7 +149,13 @@ pub fn view(win: &Window, header: &adw::HeaderBar, title: &adw::WindowTitle) -> 
                 return false;
             }
             let online = c.status.is_some() && c.error.is_none();
-            v2.title.set_subtitle(&if online || c.loading { w.server().map(|s| s.name).unwrap_or_default() } else { f("AdGuard Home · {state}", &[("state", &t("Offline"))]) });
+            let up = online || c.loading;
+            v2.subtitle.set_label(&if up { w.server().map(|s| s.name).unwrap_or_default() } else { f("AdGuard Home · {state}", &[("state", &t("Offline"))]) });
+            if up {
+                v2.subtitle.remove_css_class("offline");
+            } else {
+                v2.subtitle.add_css_class("offline");
+            }
             render_banner(&v2);
             true
         });
@@ -178,11 +203,17 @@ pub fn view(win: &Window, header: &adw::HeaderBar, title: &adw::WindowTitle) -> 
         let v2 = v.clone();
         glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || pause_sheet(&v2));
     }
-    // Easter egg: opening the Overview at 04:04 in the morning.
+    // Easter egg: opening the Overview at 04:04 in the morning (ADCTRL_EGG=404 for checking).
     if let Ok(n) = glib::DateTime::now_local() {
-        if n.hour() == 4 && n.minute() == 4 {
-            win.toast(t("404: ads not found"));
+        if (n.hour() == 4 && n.minute() == 4) || std::env::var("ADCTRL_EGG").as_deref() == Ok("404") {
+            let w = win.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::egg::fire(&w, Some(t("404: ads not found")), crate::ui::egg::Kind::Note));
         }
+    }
+    // The protection card's egg, for checking (ADCTRL_EGG=confetti); normally 7 quick taps on its text.
+    if std::env::var("ADCTRL_EGG").as_deref() == Ok("confetti") {
+        let w = win.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || crate::ui::egg::fire(&w, Some(t("Ads hate this one trick")), crate::ui::egg::Kind::Confetti));
     }
     outer.upcast()
 }
@@ -364,7 +395,7 @@ fn render(v: &Rc<View>) {
     let hero_range = if !available.is_empty() { Some(range_label(range)) } else { whole.clone() };
 
     if let Some(stats) = snap.stats.as_ref().filter(|_| snap_ok) {
-        v.content.append(&hero(stats, hero_range.as_deref(), p));
+        v.content.append(&hero(v, stats, hero_range.as_deref(), p));
     }
     v.content.append(&protection_card(v, &server.name, p, read_only));
     if !read_only && server.agh_version().protection_duration() {
@@ -428,22 +459,75 @@ fn state_word(p: Protection) -> (&'static str, &'static str) {
     }
 }
 
-fn hero(stats: &Stats, range: Option<&str>, p: Protection) -> gtk::Box {
-    let b = vbox(4);
+fn animations_on() -> bool {
+    gtk::Settings::default().map(|s| s.is_gtk_enable_animations()).unwrap_or(true)
+}
+
+/// Seconds on the widget's frame clock, for the looping animations.
+fn clock_seconds(w: &impl IsA<gtk::Widget>) -> f64 {
+    w.frame_clock().map(|c| c.frame_time() as f64 / 1e6).unwrap_or(0.0)
+}
+
+/// Redraws [da] on every frame while it is on screen (the pulsing dots).
+fn keep_drawing(da: &gtk::DrawingArea) {
+    if !animations_on() {
+        return;
+    }
+    da.add_tick_callback(|w, _| {
+        w.queue_draw();
+        glib::ControlFlow::Continue
+    });
+}
+
+/// The state chip's dot: "live" with a halo that breathes while protected, otherwise a still dot in the
+/// state's colour on a faint circle.
+fn chip_dot(p: Protection) -> gtk::DrawingArea {
+    let da = gtk::DrawingArea::builder().content_width(15).content_height(15).valign(gtk::Align::Center).build();
+    let on = p == Protection::On;
+    let (_, class) = state_word(p);
+    da.add_css_class(class);
+    da.set_draw_func(move |area, cr, w, h| {
+        let pal = crate::theme::palette();
+        let c = if on { pal.accent } else { crate::theme::Rgb(area.color().red(), area.color().green(), area.color().blue()) };
+        let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
+        let halo = if on && animations_on() {
+            // 0.15 to 0.45 and back, every 1.2 s each way.
+            let ph = (clock_seconds(area) / 1.2) % 2.0;
+            let x = if ph < 1.0 { ph } else { 2.0 - ph };
+            0.15 + 0.30 * (0.5 - 0.5 * (x * std::f64::consts::PI).cos())
+        } else if on {
+            0.3
+        } else {
+            0.2
+        };
+        c.source(cr, halo);
+        cr.arc(cx, cy, 7.5, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
+        c.source(cr, 1.0);
+        cr.arc(cx, cy, 3.5, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
+    });
+    if on {
+        keep_drawing(&da);
+    }
+    da
+}
+
+/// The Ctrl Tonal hero (BlockedHeroCard): the share of queries blocked by filters as one big, light
+/// number that counts up, "x of y queries" under it, a small state chip, and a chart of blocked queries
+/// over the period that draws itself in, from the accent into the second hue, with tick marks along the
+/// bottom and a softly pulsing dot at "now".
+fn hero(v: &Rc<View>, stats: &Stats, range: Option<&str>, p: Protection) -> gtk::Box {
+    let b = vbox(0);
     b.add_css_class("ctrl-hero");
     let top = hbox(8);
     let title = [Some(t("Blocked by filters")), range].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-    let l = label(&title, &["dim-label"]);
-    l.set_hexpand(true);
+    let l = gtk::Label::builder().label(&title).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label"]).build();
     top.append(&l);
     let chip = hbox(6);
     chip.add_css_class("status-chip");
-    let (word, class) = state_word(p);
-    let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    dot.add_css_class("dot");
-    dot.add_css_class(class);
-    dot.set_valign(gtk::Align::Center);
-    chip.append(&dot);
+    chip.append(&chip_dot(p));
+    let (word, _) = state_word(p);
     chip.append(&gtk::Label::new(Some(word)));
     chip.set_valign(gtk::Align::Center);
     top.append(&chip);
@@ -452,42 +536,53 @@ fn hero(stats: &Stats, range: Option<&str>, p: Protection) -> gtk::Box {
     let blocked = stats.num_blocked_filtering;
     let share = if total > 0 { blocked as f64 * 100.0 / total as f64 } else { 0.0 };
     let num = hbox(4);
-    num.append(&label(&fmt::decimal(share, 1), &["hero-number"]));
+    num.set_margin_top(8);
+    let number = label(&fmt::decimal(share, 1), &["hero-number"]);
+    number.set_wrap(false);
+    num.append(&number);
     let pc = label("%", &["hero-percent"]);
     pc.set_valign(gtk::Align::End);
     pc.set_margin_bottom(12);
     num.append(&pc);
     b.append(&num);
+    // The number counts up to its value when it first shows or changes (900 ms).
+    let from = v.shown_share.replace(share);
+    let from = if from < 0.0 { 0.0 } else { from };
+    if (from - share).abs() > 0.05 && animations_on() {
+        number.set_label(&fmt::decimal(from, 1));
+        let n2 = number.clone();
+        let target = adw::CallbackAnimationTarget::new(move |x| n2.set_label(&fmt::decimal(x, 1)));
+        let anim = adw::TimedAnimation::builder().widget(&number).value_from(from).value_to(share).duration(900).easing(adw::Easing::EaseOutCubic).target(&target).build();
+        number.connect_map(move |_| anim.play());
+    }
     b.append(&label(&f("{blocked} of\n{total} queries", &[("blocked", &fmt::count(blocked)), ("total", &fmt::count(total))]).replace('\n', " "), &["dim-label"]));
     let points = stats.blocked_filtering.clone();
     if points.len() >= 2 {
         let da = gtk::DrawingArea::builder().content_height(112).hexpand(true).build();
-        da.set_margin_top(10);
-        da.set_draw_func(move |area, cr, w, h| draw_tonal(area, cr, w as f64, h as f64, &points));
+        da.set_margin_top(14);
+        // The chart draws itself in when it first shows (1.1 s); only while that runs is it cut off.
+        let reveal = Rc::new(Cell::new(1.0f64));
+        let fresh = v.shown_points.replace(points.len()) != points.len();
+        if fresh && animations_on() {
+            reveal.set(0.0);
+            let (r2, d2) = (reveal.clone(), da.clone());
+            let target = adw::CallbackAnimationTarget::new(move |x| {
+                r2.set(x);
+                d2.queue_draw();
+            });
+            let anim = adw::TimedAnimation::builder().widget(&da).value_from(0.0).value_to(1.0).duration(1100).easing(adw::Easing::EaseOutCubic).target(&target).build();
+            let r3 = reveal.clone();
+            anim.connect_done(move |_| r3.set(1.0));
+            da.connect_map(move |_| anim.play());
+        }
+        let r = reveal.clone();
+        da.set_draw_func(move |area, cr, w, h| draw_tonal(area, cr, w as f64, h as f64, &points, r.get()));
+        keep_drawing(&da);
         b.append(&da);
+    } else {
+        b.set_margin_bottom(0);
     }
     b
-}
-
-fn rgba(w: &impl IsA<gtk::Widget>, class: &str) -> gtk::gdk::RGBA {
-    // The colour of a style class, read from a throwaway label.
-    let l = gtk::Label::new(None);
-    l.add_css_class(class);
-    let _ = w;
-    l.color()
-}
-
-fn accent(w: &gtk::DrawingArea) -> gtk::gdk::RGBA {
-    let sm = adw::StyleManager::default();
-    let _ = w;
-    if crate::data::prefs::load().system_accent {
-        return sm.accent_color_rgba();
-    }
-    if sm.is_dark() { gtk::gdk::RGBA::parse("#34D399").unwrap() } else { gtk::gdk::RGBA::parse("#0B7A5C").unwrap() }
-}
-
-fn second(dark: bool) -> gtk::gdk::RGBA {
-    gtk::gdk::RGBA::parse(if dark { "#22D3EE" } else { "#0E7490" }).unwrap()
 }
 
 fn smooth(cr: &gtk::cairo::Context, pts: &[(f64, f64)]) {
@@ -499,51 +594,69 @@ fn smooth(cr: &gtk::cairo::Context, pts: &[(f64, f64)]) {
     }
 }
 
-fn draw_tonal(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64, values: &[f64]) {
-    let a = accent(area);
-    let b = second(adw::StyleManager::default().is_dark());
-    let muted = area.color();
+/// The hero's chart (TonalChart): a smooth line from the accent into the second hue over a soft fill;
+/// a tick for every point along the bottom (taller every sixth) and a pulsing dot on the last point.
+fn draw_tonal(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64, values: &[f64], shown: f64) {
+    let pal = crate::theme::palette();
+    let (a, b) = (pal.accent, pal.second);
     let ticks = 12.0;
     let ch = h - ticks - 4.0;
-    let max = values.iter().cloned().fold(f64::MIN, f64::max).max(1.0);
+    let max = values.iter().cloned().fold(f64::MIN, f64::max);
+    let max = if max > 0.0 { max } else { 1.0 };
     let min = values.iter().cloned().fold(f64::MAX, f64::min).min(max);
     let span = if max - min > 0.0 { max - min } else { 1.0 };
     let pad = 6.0;
     let step = w / (values.len() - 1) as f64;
     let pts: Vec<(f64, f64)> = values.iter().enumerate().map(|(i, v)| (i as f64 * step, pad + (ch - pad * 2.0) * (1.0 - (v - min) / span))).collect();
+    let _ = cr.save();
+    cr.rectangle(0.0, 0.0, w * shown + 8.0, h);
+    cr.clip();
     // Soft fill.
     smooth(cr, &pts);
     cr.line_to(w, ch);
     cr.line_to(0.0, ch);
     cr.close_path();
     let g = gtk::cairo::LinearGradient::new(0.0, 0.0, 0.0, ch);
-    g.add_color_stop_rgba(0.0, a.red() as f64, a.green() as f64, a.blue() as f64, 0.22);
-    g.add_color_stop_rgba(1.0, a.red() as f64, a.green() as f64, a.blue() as f64, 0.0);
+    a.stop(&g, 0.0, 0.22);
+    a.stop(&g, 1.0, 0.0);
     let _ = cr.set_source(&g);
     let _ = cr.fill();
     // The line, from the accent into the second hue.
     smooth(cr, &pts);
     let lg = gtk::cairo::LinearGradient::new(0.0, 0.0, w, 0.0);
-    lg.add_color_stop_rgb(0.0, a.red() as f64, a.green() as f64, a.blue() as f64);
-    lg.add_color_stop_rgb(1.0, b.red() as f64, b.green() as f64, b.blue() as f64);
+    a.stop(&lg, 0.0, 1.0);
+    b.stop(&lg, 1.0, 1.0);
     let _ = cr.set_source(&lg);
     cr.set_line_width(3.5);
     cr.set_line_cap(gtk::cairo::LineCap::Round);
     let _ = cr.stroke();
-    // Ticks, taller every sixth.
-    cr.set_source_rgba(muted.red() as f64, muted.green() as f64, muted.blue() as f64, 0.35);
+    let _ = cr.restore();
+    // Ticks: one per point, taller every sixth.
+    pal.muted.source(cr, 0.45);
     cr.set_line_width(1.5);
+    cr.set_line_cap(gtk::cairo::LineCap::Round);
     let y0 = ch + 4.0;
     for (i, p) in pts.iter().enumerate() {
         let tall = i % 6 == 0 || i == pts.len() - 1;
-        cr.move_to(p.0, y0);
-        cr.line_to(p.0, y0 + if tall { ticks } else { ticks * 0.55 });
+        let x = p.0.clamp(1.0, w - 1.0);
+        cr.move_to(x, y0);
+        cr.line_to(x, y0 + if tall { ticks } else { ticks * 0.55 });
     }
     let _ = cr.stroke();
-    let last = pts[pts.len() - 1];
-    cr.set_source_rgb(b.red() as f64, b.green() as f64, b.blue() as f64);
-    cr.arc(last.0.min(w - 5.0), last.1, 5.0, 0.0, std::f64::consts::TAU);
-    let _ = cr.fill();
+    // "Now": a dot in the second hue with a ring that grows and fades every 1.6 s.
+    if shown >= 1.0 {
+        let last = pts[pts.len() - 1];
+        let x = last.0.min(w - 5.0);
+        if animations_on() {
+            let pulse = (clock_seconds(area) / 1.6).fract();
+            b.source(cr, 0.35 * (1.0 - pulse));
+            cr.arc(x, last.1, 5.0 + 9.0 * pulse, 0.0, std::f64::consts::TAU);
+            let _ = cr.fill();
+        }
+        b.source(cr, 1.0);
+        cr.arc(x, last.1, 5.0, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
+    }
 }
 
 // ---------- Protection ----------
@@ -604,7 +717,7 @@ fn protection_card(v: &Rc<View>, server_name: &str, p: Protection, read_only: bo
             taps.set((n, now));
             if n >= 7 {
                 taps.set((0, 0));
-                w.toast(t("Ads hate this one trick"));
+                crate::ui::egg::fire(&w, Some(t("Ads hate this one trick")), crate::ui::egg::Kind::Confetti);
             }
         });
         col.add_controller(g);
@@ -634,7 +747,9 @@ fn protection_card(v: &Rc<View>, server_name: &str, p: Protection, read_only: bo
         actions.append(&button(t("Resume now"), None, move |_| change_protection(&v2, None, false)));
         if matches!(p, Protection::Paused(_)) {
             let v3 = v.clone();
-            actions.append(&flat(t("Change pause"), move |_| pause_sheet(&v3)));
+            let cp = flat(t("Change pause"), move |_| pause_sheet(&v3));
+            cp.add_css_class("accent");
+            actions.append(&cp);
         }
         card.append(&actions);
     }
@@ -674,8 +789,8 @@ const PAUSES: [(Option<i64>, &str); 7] = [
 /// How long protection stays off; "All servers" pauses every writable server together.
 fn pause_sheet(v: &Rc<View>) {
     let b = vbox(8);
-    b.set_margin_start(12);
-    b.set_margin_end(12);
+    b.set_margin_start(16);
+    b.set_margin_end(16);
     b.set_margin_bottom(16);
     b.append(&label(t("Nothing is blocked while protection is paused. It comes back on by itself when the time is up."), &["dim-label"]));
     let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
@@ -685,9 +800,7 @@ fn pause_sheet(v: &Rc<View>) {
     for (ms, name) in PAUSES {
         let r = row(t(name), None, None);
         let img = gtk::Image::from_icon_name("alarm-symbolic");
-        if ms.is_none() {
-            img.add_css_class("critical");
-        }
+        img.add_css_class(if ms.is_none() { "critical" } else { "accent" });
         r.add_prefix(&img);
         r.set_activatable(true);
         let (v2, all2, d2) = (v.clone(), all.clone(), dialog.clone());
@@ -869,84 +982,147 @@ fn stats_group(stats: &Stats) -> adw::PreferencesGroup {
     ];
     for (icon, title, value) in rows {
         let r = row(title, None, Some(icon));
-        r.add_suffix(&gtk::Label::builder().label(&value).css_classes(["heading"]).build());
+        r.add_suffix(&gtk::Label::builder().label(&value).css_classes(["row-value"]).build());
         g.add(&r);
     }
     g
 }
 
-/// Queries and blocked queries over time, one point per hour or day.
+/// Queries and blocked queries over time, one point per hour or day (QueriesChart, LineChart.kt): thin
+/// lines over a recessive grid, a legend with each series' latest value, and a crosshair with the values
+/// at that time while you touch or drag across it.
 fn queries_chart(stats: &Stats, now: i64) -> gtk::Box {
-    let b = vbox(8);
+    let b = vbox(0);
     let n = stats.dns_queries.len();
     if n < 2 {
         return b;
     }
     b.append(&label(t("Queries over time"), &["section-label"]));
-    let card = vbox(8);
+    let card = vbox(0);
     card.add_css_class("ctrl-card");
-    let q = stats.dns_queries.clone();
-    let bl = stats.blocked_filtering.clone();
+    card.set_margin_top(4);
+    let series: Rc<Vec<Vec<f64>>> = Rc::new(vec![stats.dns_queries.clone(), stats.blocked_filtering.clone()]);
     let unit = stats.unit_seconds();
     let last_start = (now / 1000) / unit * unit;
-    let first = (last_start - (n as i64 - 1) * unit) * 1000;
-    let da = gtk::DrawingArea::builder().content_height(160).hexpand(true).build();
-    da.set_draw_func(move |area, cr, w, h| {
-        let (w, h) = (w as f64, h as f64);
-        let a = accent(area);
-        let crit = rgba(area, "critical");
-        let fg = area.color();
-        let max = q.iter().chain(bl.iter()).cloned().fold(1.0, f64::max);
-        let left = 4.0;
-        let bottom = h - 18.0;
-        let top = 14.0;
-        // Grid and the top value.
-        cr.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.12);
-        cr.set_line_width(1.0);
-        for i in 0..=2 {
-            let y = top + (bottom - top) * i as f64 / 2.0;
-            cr.move_to(left, y);
-            cr.line_to(w, y);
-        }
-        let _ = cr.stroke();
-        cr.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.6);
-        cr.set_font_size(10.0);
-        cr.move_to(left, 10.0);
-        let _ = cr.show_text(&fmt::count(max as i64));
-        let step = (w - left) / (n - 1) as f64;
-        for (series, col) in [(&q, a), (&bl, crit)] {
-            let pts: Vec<(f64, f64)> = series.iter().enumerate().map(|(i, v)| (left + i as f64 * step, bottom - (bottom - top) * v / max)).collect();
-            if pts.len() < 2 {
-                continue;
-            }
-            smooth(cr, &pts);
-            cr.set_source_rgb(col.red() as f64, col.green() as f64, col.blue() as f64);
-            cr.set_line_width(2.0);
-            let _ = cr.stroke();
-        }
-        // Start and end times.
-        let fmt_t = |ms: i64| if unit >= 86_400 { fmt::date(ms) } else { fmt::clock(ms) };
-        cr.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.6);
-        cr.move_to(left, h - 4.0);
-        let _ = cr.show_text(&fmt_t(first));
-        let end = fmt_t(last_start * 1000);
-        let ext = cr.text_extents(&end).map(|e| e.width()).unwrap_or(30.0);
-        cr.move_to(w - ext - 2.0, h - 4.0);
-        let _ = cr.show_text(&end);
-    });
-    card.append(&da);
+    let first = last_start - (n as i64 - 1) * unit;
+    let time_label = move |i: usize| {
+        let ms = (first + i as i64 * unit) * 1000;
+        if (n as i64 - 1) * unit > 86_400 { format!("{} {}", fmt::date(ms), fmt::clock(ms)) } else { fmt::clock(ms) }
+    };
+    let top = series.iter().flatten().cloned().fold(0.0, f64::max);
+    let top = if top > 0.0 { top } else { 1.0 };
+    let touch: Rc<Cell<Option<usize>>> = Rc::new(Cell::new(None));
+    // Legend: the values as text, so identity isn't colour alone.
     let legend = hbox(16);
-    for (name, class) in [(t("Queries"), "live"), (t("Blocked"), "critical")] {
+    let mut values = vec![];
+    for (i, (name, class)) in [(t("Queries"), "text"), (t("Blocked"), "accent")].into_iter().enumerate() {
         let l = hbox(6);
-        let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        dot.add_css_class("dot");
-        dot.add_css_class(class);
-        dot.set_valign(gtk::Align::Center);
-        l.append(&dot);
-        l.append(&label(name, &["caption"]));
+        let bar = gtk::Box::builder().css_classes(["legend-bar", class]).valign(gtk::Align::Center).build();
+        l.append(&bar);
+        l.append(&label(name, &["caption", "dim-label"]));
+        let v = gtk::Label::builder().label(series[i].last().map(|v| fmt::count(*v as i64)).unwrap_or_else(|| "—".into())).css_classes(["caption", "heading"]).build();
+        l.append(&v);
+        values.push(v);
         legend.append(&l);
     }
     card.append(&legend);
+    let da = gtk::DrawingArea::builder().content_height(140).hexpand(true).build();
+    da.set_margin_top(8);
+    let (s2, t2) = (series.clone(), touch.clone());
+    da.set_draw_func(move |_, cr, w, h| {
+        let (w, h) = (w as f64, h as f64);
+        let pal = crate::theme::palette();
+        let colors = [pal.text, pal.accent];
+        // A recessive grid: the baseline and two dashed guides.
+        cr.set_line_width(1.0);
+        for f in [0.0, 0.5, 1.0] {
+            let y = (h - f * h).clamp(0.5, h - 0.5);
+            pal.muted.source(cr, 0.25);
+            cr.set_dash(if f == 0.0 { &[] } else { &[6.0, 6.0] }, 0.0);
+            cr.move_to(0.0, y);
+            cr.line_to(w, y);
+            let _ = cr.stroke();
+        }
+        cr.set_dash(&[], 0.0);
+        let x_of = |i: usize| w * i as f64 / (n - 1) as f64;
+        let y_of = |v: f64| h - (v / top).clamp(0.0, 1.0) * h;
+        for (si, vals) in s2.iter().enumerate() {
+            for (i, v) in vals.iter().enumerate() {
+                if i == 0 { cr.move_to(x_of(i), y_of(*v)) } else { cr.line_to(x_of(i), y_of(*v)) }
+            }
+            colors[si].source(cr, 1.0);
+            cr.set_line_width(2.0);
+            cr.set_line_cap(gtk::cairo::LineCap::Round);
+            cr.set_line_join(gtk::cairo::LineJoin::Round);
+            let _ = cr.stroke();
+        }
+        if let Some(i) = t2.get() {
+            let x = x_of(i);
+            pal.muted.source(cr, 1.0);
+            cr.move_to(x, 0.0);
+            cr.line_to(x, h);
+            let _ = cr.stroke();
+            for (si, vals) in s2.iter().enumerate() {
+                if let Some(v) = vals.get(i) {
+                    colors[si].source(cr, 1.0);
+                    cr.arc(x, y_of(*v), 4.0, 0.0, std::f64::consts::TAU);
+                    let _ = cr.fill();
+                }
+            }
+        }
+    });
+    card.append(&da);
+    let foot = hbox(8);
+    foot.set_margin_top(4);
+    let left = label(&time_label(0), &["caption", "dim-label"]);
+    left.set_hexpand(true);
+    let right = gtk::Label::builder().label(time_label(n - 1)).css_classes(["caption", "dim-label"]).build();
+    foot.append(&left);
+    foot.append(&right);
+    card.append(&foot);
+    // Touch or drag: the crosshair and that time's values; let go and it shows the latest again.
+    let show = {
+        let (da, touch, series, values, left, right) = (da.clone(), touch.clone(), series.clone(), values.clone(), left.clone(), right.clone());
+        let time_label = time_label.clone();
+        Rc::new(move |x: Option<f64>| {
+            let w = da.width().max(1) as f64;
+            let idx = x.map(|x| (((x / w) * (n - 1) as f64) as i64).clamp(0, n as i64 - 1) as usize);
+            touch.set(idx);
+            for (si, l) in values.iter().enumerate() {
+                let v = match idx { Some(i) => series[si].get(i), None => series[si].last() };
+                l.set_label(&v.map(|v| fmt::count(*v as i64)).unwrap_or_else(|| "—".into()));
+            }
+            match idx {
+                Some(i) => {
+                    left.set_label(&time_label(i));
+                    right.set_label(&fmt::count(top as i64));
+                }
+                None => {
+                    left.set_label(&time_label(0));
+                    right.set_label(&time_label(n - 1));
+                }
+            }
+            da.queue_draw();
+        })
+    };
+    let drag = gtk::GestureDrag::new();
+    let start = Rc::new(Cell::new(0.0));
+    {
+        let (show, start) = (show.clone(), start.clone());
+        drag.connect_drag_begin(move |_, x, _| {
+            start.set(x);
+            show(Some(x));
+        });
+    }
+    {
+        let (show, start) = (show.clone(), start.clone());
+        drag.connect_drag_update(move |_, dx, _| show(Some(start.get() + dx)));
+    }
+    {
+        let show = show.clone();
+        drag.connect_drag_end(move |_, _, _| show(None));
+    }
+    da.add_controller(drag);
     b.append(&card);
     b
 }
@@ -957,31 +1133,39 @@ type Pick = Box<dyn Fn(&TopEntry)>;
 fn top_list(title: &str, entries: &[TopEntry], fmtv: impl Fn(&TopEntry) -> String, on: Option<Pick>) -> gtk::Box {
     let b = vbox(4);
     b.append(&label(title, &["section-label"]));
-    let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
+    let list = gtk::ListBox::builder().css_classes(["card-list"]).selection_mode(gtk::SelectionMode::None).build();
+    list.set_margin_top(4);
     if entries.is_empty() {
-        list.append(&row(t("Nothing yet in this period."), None, None));
+        let l = label(t("Nothing yet in this period."), &["dim-label"]);
+        l.set_margin_start(16);
+        l.set_margin_end(16);
+        l.set_margin_top(10);
+        l.set_margin_bottom(10);
+        list.append(&gtk::ListBoxRow::builder().child(&l).activatable(false).build());
     }
     let max = entries.iter().take(10).map(|e| e.value).fold(0.0, f64::max).max(1.0);
     let on = on.map(Rc::new);
     for (i, e) in entries.iter().take(10).enumerate() {
         let col = vbox(6);
-        col.set_margin_start(14);
-        col.set_margin_end(14);
+        col.set_margin_start(16);
+        col.set_margin_end(16);
         col.set_margin_top(8);
         col.set_margin_bottom(8);
-        let line = hbox(8);
+        let line = hbox(0);
         let rank = label(&format!("{:02}", i + 1), &["data"]);
-        rank.set_width_chars(3);
+        rank.set_size_request(28, -1);
         line.append(&rank);
-        let name = gtk::Label::builder().label(&e.key).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).hexpand(true).css_classes(["heading"]).build();
+        let name = gtk::Label::builder().label(&e.key).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).hexpand(true).css_classes(["top-name"]).build();
         line.append(&name);
-        line.append(&label(&fmtv(e), &["data"]));
+        let value = label(&fmtv(e), &["data"]);
+        value.set_margin_start(12);
+        line.append(&value);
         col.append(&line);
         let bar = gtk::ProgressBar::builder().fraction((e.value / max).clamp(0.02, 1.0)).css_classes(["top-bar"]).build();
         if i == 0 {
             bar.add_css_class("first");
         }
-        bar.set_margin_start(30);
+        bar.set_margin_start(28);
         col.append(&bar);
         let r = gtk::ListBoxRow::builder().child(&col).activatable(on.is_some()).build();
         list.append(&r);

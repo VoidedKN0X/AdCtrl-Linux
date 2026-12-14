@@ -23,7 +23,7 @@ fn dir() -> PathBuf {
 }
 
 fn attrs() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("application", "com.vknxworks.AdCtrl"), ("kind", "data-key")])
+    HashMap::from([("application", crate::app_id()), ("kind", "data-key")])
 }
 
 /// The data key, made once and never replaced.

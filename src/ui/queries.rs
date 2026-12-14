@@ -123,24 +123,31 @@ struct View {
 
 pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let live = crate::data::prefs::load().queries_live;
-    let live_btn = gtk::Button::builder().icon_name(if live { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" }).tooltip_text(if live { t("Pause live updates") } else { t("Resume live updates") }).build();
-    let check = gtk::Button::builder().icon_name("adctrl-check-host-symbolic").tooltip_text(t("Check host")).build();
+    let live_btn = round_button(if live { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" }, if live { t("Pause live updates") } else { t("Resume live updates") });
+    if live {
+        // In the accent while the log updates by itself.
+        live_btn.add_css_class("on");
+    }
+    let check = round_button("adctrl-check-host-symbolic", t("Check host"));
     header.pack_end(&live_btn);
     header.pack_end(&check);
     let outer = vbox(4);
     let entry = gtk::SearchEntry::builder().placeholder_text(t("Search domains or clients")).build();
-    entry.set_margin_start(12);
-    entry.set_margin_end(12);
+    entry.set_margin_start(16);
+    entry.set_margin_end(16);
     entry.set_margin_top(4);
     outer.append(&entry);
     let chips_box = hbox(8);
-    chips_box.set_margin_start(12);
-    chips_box.set_margin_end(12);
+    chips_box.set_margin_start(16);
+    chips_box.set_margin_end(16);
     outer.append(&chips_box);
     let status = vbox(0);
-    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["flat-list"]).build();
     let end = vbox(0);
     let col = column();
+    // The log runs edge to edge, its rows 16 in (QueryRow).
+    col.set_margin_start(0);
+    col.set_margin_end(0);
     col.append(&list);
     col.append(&end);
     let scroller = scrolled(&col);
@@ -160,6 +167,11 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             let p = crate::data::prefs::update(|p| p.queries_live = !p.queries_live);
             b.set_icon_name(if p.queries_live { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" });
             b.set_tooltip_text(Some(if p.queries_live { t("Pause live updates") } else { t("Resume live updates") }));
+            if p.queries_live {
+                b.add_css_class("on");
+            } else {
+                b.remove_css_class("on");
+            }
             if p.queries_live {
                 poll(&v2);
             }
@@ -311,8 +323,8 @@ fn render_chips(v: &Rc<View>) {
 fn query_row(i: &QueryLogItem, names: &HashMap<i64, String>) -> gtk::ListBoxRow {
     let k = i.kind();
     let h = hbox(10);
-    h.set_margin_start(14);
-    h.set_margin_end(14);
+    h.set_margin_start(16);
+    h.set_margin_end(16);
     h.set_margin_top(8);
     h.set_margin_bottom(8);
     let col = vbox(2);
@@ -331,7 +343,7 @@ fn query_row(i: &QueryLogItem, names: &HashMap<i64, String>) -> gtk::ListBoxRow 
     if i.cached {
         what.push_str(&format!(" · {}", t("from cache")));
     }
-    col.append(&gtk::Label::builder().label(&what).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).css_classes(["caption", kind_class(k)]).build());
+    col.append(&gtk::Label::builder().label(&what).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).css_classes(["status", kind_class(k)]).build());
     let meta: Vec<String> = [
         Some(i.question.qtype.clone()).filter(|s| !s.is_empty()),
         Some(i.client_label()).filter(|s| !s.is_empty()),
