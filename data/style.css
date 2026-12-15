@@ -2,7 +2,7 @@
    The colours are CSS variables written by src/theme.rs from the tones of one colour. */
 /* Shapes: cards 28, hero 32, groups 24 outside and 8 inside, text fields 16, dialogs 32, sheets 36. */
 .card { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
-button:not(.circular):not(.flat):not(.pill):not(.chip):not(.pin-key):not(.ctrl-tab):not(.round-button) { border-radius: 999px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip):not(.pin-key):not(.ctrl-tab):not(.round-button):not(.profile-button) { border-radius: 999px; }
 entry, .entry, spinbutton { border-radius: 16px; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
 .accent, .accent-text { color: var(--accent-color); }
