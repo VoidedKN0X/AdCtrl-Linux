@@ -220,6 +220,27 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // the frame times.
     #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&stack, "ADCTRL_TEST_FRAMES");
+    no_text_focus(&stack);
     adw::NavigationPage::builder().title("AdCtrl").tag("home").child(&overlay).build()
 }
 
+/// Opening a tab, or the window, never puts the cursor in a search field (that would pop up the
+/// keyboard), as on Android; tapping the field does.
+fn no_text_focus(stack: &adw::ViewStack) {
+    fn clear(w: &impl IsA<gtk::Widget>) {
+        if let Some(r) = w.root()
+            && r.focus().is_some_and(|f| f.is::<gtk::Text>())
+        {
+            r.set_focus(None::<&gtk::Widget>);
+        }
+    }
+    stack.connect_visible_child_name_notify(clear);
+    stack.connect_map(|s| {
+        let w = s.downgrade();
+        gtk::glib::idle_add_local_once(move || {
+            if let Some(s) = w.upgrade() {
+                clear(&s);
+            }
+        });
+    });
+}
