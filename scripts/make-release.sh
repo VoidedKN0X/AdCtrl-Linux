@@ -8,7 +8,7 @@ sh scripts/build-phone.sh --release
 R=target/release-pkg/AdCtrl-Linux-$V-aarch64-alpine
 rm -rf "$R"; mkdir -p "$R"
 cp target/aarch64-unknown-linux-musl/release/adctrl "$R/"
-cp data/com.vknxworks.AdCtrl.desktop data/icons/com.vknxworks.AdCtrl.png LICENSE "$R/"
+cp data/com.vknxworks.AdCtrl.desktop data/com.vknxworks.AdCtrl.metainfo.xml data/icons/com.vknxworks.AdCtrl.png LICENSE "$R/"
 cat > "$R/install.sh" <<'INST'
 #!/bin/sh
 # Installs AdCtrl for the current user (no root). Run on the phone:  sh install.sh
