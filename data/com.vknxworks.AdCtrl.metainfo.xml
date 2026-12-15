@@ -40,6 +40,24 @@
     <control>keyboard</control>
     <control>pointing</control>
   </supports>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AdCtrl-Linux/main/data/screenshots/1-overview.png</image>
+      <caption>Overview: share of blocked queries, live chart and the protection switch</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AdCtrl-Linux/main/data/screenshots/2-queries.png</image>
+      <caption>Query log with filters and search</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AdCtrl-Linux/main/data/screenshots/3-filters.png</image>
+      <caption>Blocklists, custom rules, services and rewrites</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AdCtrl-Linux/main/data/screenshots/4-clients.png</image>
+      <caption>Clients with their query counts</caption>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="1.0.6" date="2026-12-15">

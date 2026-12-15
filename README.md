@@ -10,6 +10,14 @@ light ones in light mode) taken from your phone's accent colour or AdCtrl's own 
 rounded cards, a floating pill tab bar and an Overview header that blur what scrolls under them, and the system's own fonts. No Android runtime, no
 emulation, no web view.
 
+## Screenshots
+
+<p>
+  <img src="data/screenshots/1-overview.png" width="200" alt="Overview: share of blocked queries, live chart and the protection switch">
+  <img src="data/screenshots/2-queries.png" width="200" alt="Query log with filters and search">
+  <img src="data/screenshots/3-filters.png" width="200" alt="Blocklists, custom rules, services and rewrites">
+</p>
+
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
 **With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
