@@ -70,11 +70,11 @@ entry:focus-within { box-shadow: inset 0 0 0 2px var(--accent-color); }
 entry.search { min-height: 52px; padding: 0 14px; }
 row entry, row.entry { box-shadow: none; }
 
-/* The floating tab bar (CtrlBottomBar): a 60 tall pill, 24 in from the screen edges and 28 above the
+/* The floating tab bar (CtrlBottomBar): a 60 tall pill, 24 in from the screen edges and 12 above the
    bottom, in the bar tone (42% see-through, solid with "Reduce transparency") with a thin edge and a
    soft shadow. Every tab shows its icon and a small name; the selected one sits on a soft accent pill. */
 .ctrl-tabbar {
-  margin: 0 24px 28px 24px;
+  margin: 0 24px 12px 24px;
   padding: 0 6px;
   min-height: 60px;
   border-radius: 999px;
@@ -89,7 +89,7 @@ row entry, row.entry { box-shadow: none; }
 .ctrl-tab .tab-pill image { -gtk-icon-size: 19px; }
 .ctrl-tab .tab-name { font-size: 8.25pt; font-weight: 500; color: var(--ctrl-muted); }
 .ctrl-tab.selected .tab-name { font-weight: 600; color: var(--window-fg-color); }
-.tab-content > viewport > clamp > box { margin-bottom: 96px; }
+.tab-content > viewport > clamp > box { margin-bottom: 80px; }
 
 /* The top of a main tab (TabTitle): "AdCtrl" small and muted above the tab's name, actions and the
    profile picture on the right. The Overview shows its name over the server's (OverviewHeader). */

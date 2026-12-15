@@ -573,7 +573,7 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     let frame = vbox(0);
     frame.add_css_class("rules-frame");
     frame.set_vexpand(true);
-    frame.set_margin_bottom(84);
+    frame.set_margin_bottom(68);
     let empty_note = label(t("No custom rules. Type one rule per line, like ||example.com^"), &["dim-label"]);
     empty_note.set_margin_start(12);
     frame.append(&empty_note);
