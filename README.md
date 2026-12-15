@@ -118,15 +118,15 @@ License: GPL-3.0-only, like AdCtrl.
 
 For checking screens without touching real data: `ADCTRL_TEST=1` runs a separate instance (its own
 app id and keyring items); `ADCTRL_TAB`, `ADCTRL_PAGE`, `ADCTRL_SECTION`, `ADCTRL_OPEN`,
-`ADCTRL_FILL`, `ADCTRL_SCROLL` and `ADCTRL_EGG=404|confetti` open screens directly or play an easter egg. `ADCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<px>` changes its radius (15 by default).
+`ADCTRL_FILL`, `ADCTRL_SCROLL` and `ADCTRL_EGG=404|confetti` open screens directly or play an easter egg. In builds with the `testhooks` feature, `ADCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).
 
 Not possible on Phosh: **Hide in screenshots** and **Hide in recent apps** (apps can't hide
 themselves from screenshots or the app switcher there), the Android battery-optimisation advice
 (Linux has no per-app battery limits; AdCtrl keeps running in the background and starts at login
 while background checks or timed jobs need it), Android 16 Live Updates in the status bar (the live
-countdown is a regular notification), the blur under the Overview's header (with it on top of the
-tab bar's, scrolling the Overview drops to about 65 frames a second on the FP6, so the header is
-solid), the
+countdown is a regular notification), the blur under the Overview's header (with it next to the
+tab bar's, scrolling the Overview runs at about 83 frames a second on the FP6 instead of 99, so the
+header is solid), the
 wallpaper's full Material You scheme (Phosh offers one accent colour, so "Colour from wallpaper"
 works the tones out from it, as Android does for its own colour), hiding notification text on the lock screen (that's Phosh's
 own setting), confirming "Forgot PIN?" with the phone's screen lock (no such prompt for apps), and

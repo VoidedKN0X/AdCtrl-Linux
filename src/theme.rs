@@ -199,6 +199,8 @@ fn css(dark: bool, black: bool) -> (String, Palette) {
     let fixed_accent = if seed == SEED { SEED } else { Tonal::from_seed(seed, true).primary };
     let (_, reduce) = OPTIONS.with(|o| o.get());
     let bg = if black && dark { Rgb(0.0, 0.0, 0.0) } else { t.background };
+    // Laid under the page inside the floating bars' blur, as Haze does with the background colour.
+    crate::ui::blurbar::set_backdrop(bg.0, bg.1, bg.2);
     let (error, on_error, warn, info, error_container, on_error_container) = fixed(dark);
     // The floating tab bar: the highest tone, see-through (42%), or solid with "Reduce transparency".
     let bar = if reduce { t.highest.hex() } else { t.highest.rgba(0.42) };
