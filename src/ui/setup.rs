@@ -94,7 +94,7 @@ pub fn page(win: &Window, existing: Option<Server>, first: bool) -> adw::Navigat
         });
     }
     // For checking on a device: ADCTRL_FILL=address,username,password[,http] fills the form.
-    if let Ok(fill) = std::env::var("ADCTRL_FILL") {
+    if let Ok(fill) = crate::hook!("ADCTRL_FILL") {
         let parts: Vec<&str> = fill.splitn(4, ',').collect();
         if parts.len() >= 3 {
             if parts.get(3) == Some(&"http") {
@@ -254,7 +254,7 @@ fn do_connect(win: &Window, fm: &Rc<Form>) {
                 }
             }
             Err(e) => {
-                if std::env::var_os("ADCTRL_FILL").is_some() {
+                if crate::hook_os!("ADCTRL_FILL").is_some() {
                     eprintln!("setup: {e:?}");
                 }
                 fm.error.set_label(&e.message(&host));
@@ -329,7 +329,7 @@ fn connected(win: &Window, fm: &Rc<Form>, server: Server, secret: String, status
         });
     });
     c.append(&cont);
-    if std::env::var("ADCTRL_FILL").is_ok() {
+    if crate::hook!("ADCTRL_FILL").is_ok() {
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || cont.emit_clicked());
     }
 }

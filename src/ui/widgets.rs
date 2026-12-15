@@ -167,7 +167,8 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
             }
             let (st2, d2, v2, name2, row) = (st.clone(), dialog.clone(), v.clone(), name.clone(), r.clone());
             item.connect_activated(move |_| {
-                if let Some(d) = d2.borrow().as_ref() {
+                let d = d2.borrow().clone();
+                if let Some(d) = &d {
                     d.close();
                 }
                 st2.0.replace(Some(v2.clone()));
@@ -393,10 +394,10 @@ pub fn nowrap(text: &str, classes: &[&str]) -> gtk::Label {
 
 /// For checking flows on a device: ADCTRL_AUTO=ok answers the next dialog with "ok" after 3 seconds.
 pub fn auto_respond(d: &adw::AlertDialog) {
-    if std::env::var("ADCTRL_AUTO").as_deref() != Ok("ok") {
+    if crate::hook!("ADCTRL_AUTO").as_deref() != Ok("ok") {
         return;
     }
-    unsafe { std::env::remove_var("ADCTRL_AUTO") };
+    crate::unhook!("ADCTRL_AUTO");
     let d = d.clone();
     glib::timeout_add_local_once(std::time::Duration::from_secs(3), move || {
         d.emit_by_name::<()>("response", &[&"ok"]);

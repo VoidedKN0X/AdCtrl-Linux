@@ -182,7 +182,8 @@ pub fn lock_screen(win: &Window) {
         let (w, pc) = (win.clone(), page_cell.clone());
         Rc::new(move || {
             lock::unlocked();
-            if let Some(p) = pc.borrow().as_ref() {
+            let p = pc.borrow().clone();
+            if let Some(p) = &p {
                 close_page(w.nav(), p);
             }
             w.unlocked();
@@ -285,7 +286,8 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
             let close = {
                 let (pgc, w) = (pgc.clone(), w.clone());
                 move || {
-                    if let Some(pg) = pgc.borrow().as_ref() {
+                    let pg = pgc.borrow().clone();
+                    if let Some(pg) = &pg {
                         close_page(w.nav(), pg);
                     }
                 }

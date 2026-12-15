@@ -42,6 +42,26 @@ impl std::fmt::Display for AghError {
 }
 impl std::error::Error for AghError {}
 
+/// AdGuard Home's own words about an error, readable: a JSON body's "message" (or "error"), never a
+/// web page, at most 300 characters.
+fn clean_detail(d: &str) -> Option<String> {
+    let d = d.trim();
+    if d.is_empty() || d.starts_with('<') {
+        return None;
+    }
+    let text = if d.starts_with('{') {
+        let v: serde_json::Value = serde_json::from_str(d).ok()?;
+        ["message", "error", "msg"].iter().find_map(|k| v.get(*k).and_then(|x| x.as_str()).map(str::to_string))?
+    } else {
+        d.to_string()
+    };
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    Some(if text.chars().count() > 300 { format!("{}…", text.chars().take(300).collect::<String>()) } else { text.to_string() })
+}
+
 impl AghError {
     /// A message the user can act on; [host] names the server.
     pub fn message(&self, host: &str) -> String {
@@ -66,14 +86,29 @@ impl AghError {
             AghError::Forbidden(d) | AghError::Server(_, d) => d.clone(),
             _ => None,
         };
-        match detail {
-            Some(d) if !d.trim().is_empty() => format!("{base}\n\n{d}"),
-            _ => base,
+        match detail.as_deref().and_then(clean_detail) {
+            Some(d) => format!("{base}\n\n{d}"),
+            None => base,
         }
     }
 
     /// Errors that say something about the whole connection (shown in the banner).
     pub fn affects_connection(&self) -> bool {
         !matches!(self, AghError::ReadOnly | AghError::Cancelled | AghError::Server(..) | AghError::Forbidden(_) | AghError::TimedPauseUnsupported)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_detail;
+
+    #[test]
+    fn details_are_readable() {
+        assert_eq!(clean_detail(r#"{"message":"mock failure"}"#).as_deref(), Some("mock failure"));
+        assert_eq!(clean_detail("control: invalid upstream\n").as_deref(), Some("control: invalid upstream"));
+        assert_eq!(clean_detail("<html><body>502 Bad Gateway</body></html>"), None);
+        assert_eq!(clean_detail(r#"{"other": 1}"#), None);
+        assert_eq!(clean_detail("   "), None);
+        assert_eq!(clean_detail(&"é".repeat(400)).map(|s| s.chars().count()), Some(301));
     }
 }

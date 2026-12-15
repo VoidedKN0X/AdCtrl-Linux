@@ -16,8 +16,8 @@ static RT: OnceLock<Runtime> = OnceLock::new();
 pub fn rt() -> &'static Runtime {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(4)
-            .thread_name("chatctrl-rt")
+            .worker_threads(2)
+            .thread_name("adctrl-rt")
             .enable_all()
             .build()
             .expect("could not start the Tokio runtime")

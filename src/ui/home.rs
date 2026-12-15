@@ -111,6 +111,51 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
     bar
 }
 
+/// As on Android (OverviewScreen.kt): the Overview's list scrolls under its header, which blurs it
+/// behind the background tone at 55% with rounded bottom corners (blurbar.rs, Haze's 44 dp), solid
+/// with Reduce transparency. While the list scrolls, the header follows it with the blur it already
+/// has (a tracker) and blurs again when it stops, so the tab bar's blur alone sets the frame rate.
+fn frosted_header(tv: &adw::ToolbarView, hb: &adw::HeaderBar, content: &gtk::Widget, top_space: &gtk::Box) {
+    tv.set_extend_content_to_top_edge(true);
+    hb.add_css_class("frost");
+    // The blur's shape: the header, reaching 28 above the window so only its bottom corners round.
+    let frame = gtk::Overlay::builder().css_classes(["frost-frame"]).build();
+    frame.set_child(Some(hb));
+    let shape = gtk::Box::builder().can_target(false).build();
+    frame.add_overlay(&shape);
+    shape.insert_before(&frame, Some(hb));
+    frame.connect_get_child_position(|f, _| {
+        Some(gtk::gdk::Rectangle::new(0, -28, f.width(), f.height() + 28))
+    });
+    let bar = crate::ui::blurbar::BlurBar::new(&frame, content, 28.0, true);
+    let list = std::rc::Rc::new(std::cell::RefCell::new(None::<gtk::ScrolledWindow>));
+    let root = content.downgrade();
+    bar.set_tracker(move || {
+        if list.borrow().is_none() {
+            *list.borrow_mut() = root.upgrade().and_then(|r| first_scrolled(&r));
+        }
+        let sw = list.borrow().clone()?;
+        sw.is_mapped().then(|| (0.0, -sw.vadjustment().value(), 0))
+    });
+    tv.add_top_bar(&bar);
+    let top = top_space.clone();
+    tv.connect_top_bar_height_notify(move |tv| top.set_size_request(-1, tv.top_bar_height()));
+}
+
+fn first_scrolled(w: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
+    if let Some(sw) = w.downcast_ref::<gtk::ScrolledWindow>() {
+        return Some(sw.clone());
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        if let Some(sw) = first_scrolled(&ch) {
+            return Some(sw);
+        }
+        c = ch.next_sibling();
+    }
+    None
+}
+
 pub fn page(win: &Window) -> adw::NavigationPage {
     let stack = adw::ViewStack::new();
     let tabs: [(&'static str, &'static str, &'static str); 4] = [
@@ -120,16 +165,22 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         ("clients", t("Clients"), "adctrl-clients-symbolic"),
     ];
     let mut headers = vec![];
+    // Room for the Overview's floating header at the top of its list.
+    let top_space = gtk::Box::new(gtk::Orientation::Vertical, 0);
     for (name, title, icon) in tabs {
         let h = tab_head(win, name, title);
         let content: gtk::Widget = match name {
-            "overview" => overview::view(win, &h.hb, &h.sub),
+            "overview" => overview::view(win, &h.hb, &h.sub, &top_space),
             "queries" => queries::view(win, &h.hb),
             "filters" => filters::view(win),
             _ => clients::view(win, &h.hb),
         };
         let tv = adw::ToolbarView::new();
-        tv.add_top_bar(&h.hb);
+        if name == "overview" {
+            frosted_header(&tv, &h.hb, &content, &top_space);
+        } else {
+            tv.add_top_bar(&h.hb);
+        }
         content.add_css_class("tab-content");
         tv.set_content(Some(&content));
         stack.add_titled_with_icon(&tv, Some(name), title, icon);
@@ -156,12 +207,12 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         win.hooks().select_tab = Some(Rc::new(move |name: &str| s.set_visible_child_name(name)));
     }
     // For checking screens on a device: ADCTRL_TAB=queries, ADCTRL_PAGE=you|settings|…
-    if let Ok(tab) = std::env::var("ADCTRL_TAB") {
+    if let Ok(tab) = crate::hook!("ADCTRL_TAB") {
         stack.set_visible_child_name(&tab);
     }
-    if let Ok(p) = std::env::var("ADCTRL_PAGE") {
+    if let Ok(p) = crate::hook!("ADCTRL_PAGE") {
         // Only once, not again when the tabs are rebuilt.
-        unsafe { std::env::remove_var("ADCTRL_PAGE") };
+        crate::unhook!("ADCTRL_PAGE");
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || crate::ui::you::open_named(&w, &p));
     }

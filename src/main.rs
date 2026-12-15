@@ -1,6 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! AdCtrl for Linux phones: control your AdGuard Home DNS server, on GTK4/libadwaita.
 
+/// A test or debug hook from the environment (`<APP>_TAB`, …): only in builds with the
+/// `testhooks` feature; release builds don't read (or contain) them.
+#[macro_export]
+macro_rules! hook {
+    ($name:literal) => {{
+        #[cfg(feature = "testhooks")]
+        let v = std::env::var($name);
+        #[cfg(not(feature = "testhooks"))]
+        let v: ::std::result::Result<String, ::std::env::VarError> = Err(std::env::VarError::NotPresent);
+        v
+    }};
+}
+
+/// [hook] for `var_os`.
+#[macro_export]
+macro_rules! hook_os {
+    ($name:literal) => {{
+        #[cfg(feature = "testhooks")]
+        let v = std::env::var_os($name);
+        #[cfg(not(feature = "testhooks"))]
+        let v: Option<std::ffi::OsString> = None;
+        v
+    }};
+}
+
+/// Forgets a test hook once it has been used (testhooks builds only).
+#[macro_export]
+macro_rules! unhook {
+    ($name:literal) => {{
+        #[cfg(feature = "testhooks")]
+        {
+            let name: &str = $name;
+            unsafe { std::env::remove_var(name) };
+        }
+    }};
+}
+
 mod api;
 mod bg;
 mod ntfyctrl;
@@ -24,7 +61,7 @@ pub fn app_id() -> &'static str {
 
 pub fn test_mode() -> bool {
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *T.get_or_init(|| std::env::var("ADCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+    *T.get_or_init(|| crate::hook!("ADCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
 }
 
 /// A light tick through feedbackd (Phosh's haptics), like Android's haptic feedback.
@@ -59,6 +96,11 @@ fn main() -> glib::ExitCode {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/AdCtrl/icons");
         }
         let p = data::prefs::load();
+        // Test hook: CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
+        #[cfg(feature = "testhooks")]
+        if let (Some(s), Some(st)) = (crate::hook!("CTRL_FONT_SCALE").ok().and_then(|v| v.parse::<f64>().ok()), gtk::Settings::default()) {
+            st.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
+        }
         theme::init("/com/vknxworks/AdCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();

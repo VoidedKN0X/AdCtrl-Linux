@@ -36,6 +36,9 @@ thread_local! {
 /// Whether AdCtrl has to keep running (and start at login): checks on, or a timed job waiting.
 pub fn wanted() -> bool {
     let p = prefs::load();
+    if !p.run_in_background {
+        return false;
+    }
     // Handed over to NtfyCtrl, only the timed jobs need AdCtrl running.
     (p.polling && !crate::ntfyctrl::in_use()) || timed_jobs_waiting()
 }
@@ -58,7 +61,11 @@ pub fn update_hold() {
             }
         });
     });
-    if crate::ntfyctrl::in_use() {
+    if !prefs::load().run_in_background {
+        // "Run in the background" off: nothing starts AdCtrl, and it ends with its window.
+        crate::ntfyctrl::unregister();
+        prefs::set_autostart(false);
+    } else if crate::ntfyctrl::in_use() {
         // NtfyCtrl listens and keeps the time (and starts AdCtrl at login for timed jobs).
         prefs::set_autostart(false);
         crate::ntfyctrl::register(&registration(&prefs::load()));
@@ -145,7 +152,8 @@ fn send(key: &str, title: &str, body: &str, urgent: bool) {
 
 fn withdraw(key: &str) {
     APP.with(|a| {
-        if let Some(app) = a.borrow().as_ref() {
+        let app = a.borrow().clone();
+        if let Some(app) = &app {
             crate::ntfyctrl::withdraw(app, key);
         }
     });

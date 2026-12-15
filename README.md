@@ -5,7 +5,7 @@ controls your [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) DNS ser
 phones (postmarketOS/Alpine, Phosh). Written in Rust against AdGuard Home's REST API, with the
 Android app's **Ctrl Tonal** look: every screen built from deep tones of one colour family (soft
 light ones in light mode) taken from your phone's accent colour or AdCtrl's own green, solid
-rounded cards, a floating pill tab bar that blurs what scrolls under it and the system's own fonts. No Android runtime, no
+rounded cards, a floating pill tab bar and an Overview header that blur what scrolls under them, and the system's own fonts. No Android runtime, no
 emulation, no web view.
 
 ## Install on your phone (postmarketOS / Alpine, aarch64)
@@ -100,36 +100,31 @@ password. On an OpenWrt router running AdGuard Home, one cron line checks every 
 */5 * * * * uclient-fetch -q -O /dev/null --post-data=check 'https://ntfy.example.com/upAbC123?up=1'
 ```
 
-## Build
+## Privacy
 
-```sh
-scripts/make-sysroot.sh                          # once: the phone's libraries (Alpine aarch64)
-scripts/build-phone.sh --release                 # cross-build for the phone
-PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
-scripts/make-release.sh                          # the release tarball
-cargo run                                        # run on this computer for testing
-python3 -I scripts/make-icon.py <AdCtrl>/app/src/main/res/ data/icons/com.vknxworks.AdCtrl.png night
-```
+AdCtrl only talks to the AdGuard Home servers you add (and, if you turn on push, the ntfy server
+you enter). No analytics, no crash reports, no third parties. Passwords stay in the phone's keyring;
+the app lock can seal them with your PIN. **Run in the background** (Settings › Notifications) decides
+whether AdCtrl keeps running after you close it: off, nothing of AdCtrl runs or starts at login.
 
-Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <AdCtrl>/app/src/main/res`
-(with `data/i18n/manual-*.json` for the Linux-only wording).
+## Not possible on Phosh
 
-License: GPL-3.0-only, like AdCtrl.
-
-For checking screens without touching real data: `ADCTRL_TEST=1` runs a separate instance (its own
-app id and keyring items); `ADCTRL_TAB`, `ADCTRL_PAGE`, `ADCTRL_SECTION`, `ADCTRL_OPEN`,
-`ADCTRL_FILL`, `ADCTRL_SCROLL` and `ADCTRL_EGG=404|confetti` open screens directly or play an easter egg. In builds with the `testhooks` feature, `ADCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).
-
-Not possible on Phosh: **Hide in screenshots** and **Hide in recent apps** (apps can't hide
+**Hide in screenshots** and **Hide in recent apps** (apps can't hide
 themselves from screenshots or the app switcher there), the Android battery-optimisation advice
 (Linux has no per-app battery limits; AdCtrl keeps running in the background and starts at login
-while background checks or timed jobs need it), Android 16 Live Updates in the status bar (the live
-countdown is a regular notification), the blur under the Overview's header (with it next to the
-tab bar's, scrolling the Overview runs at about 83 frames a second on the FP6 instead of 99, so the
-header is solid), the
+while background checks or timed jobs need it, unless you turn off **Run in the background**), Android 16 Live Updates in the status bar (the live
+countdown is a regular notification), the
 wallpaper's full Material You scheme (Phosh offers one accent colour, so "Colour from wallpaper"
 works the tones out from it, as Android does for its own colour), hiding notification text on the lock screen (that's Phosh's
 own setting), confirming "Forgot PIN?" with the phone's screen lock (no such prompt for apps), and
 the Android Keystore/StrongBox (passwords and keys live in the keyring, gnome-keyring, instead). On
 Android the ntfy app receives pushes; here AdCtrl subscribes to the ntfy server itself, so it does
 connect to the ntfy server you enter.
+
+## Development
+
+Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## License
+
+GPL-3.0-only, like AdCtrl.

@@ -83,18 +83,20 @@ struct View {
     rendered_for: Cell<i64>,
 }
 
-pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label) -> gtk::Widget {
+pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_space: &gtk::Box) -> gtk::Widget {
     let outer = vbox(0);
     let banner = column();
     banner.set_margin_bottom(0);
     let content = column();
     let col = vbox(0);
+    // The header floats over the top of the list (home.rs).
+    col.append(top_space);
     col.append(&banner);
     col.append(&content);
     let sc = scrolled(&col);
     outer.append(&sc);
     // For checking screens on a device: ADCTRL_SCROLL=<pixels> scrolls the Overview down.
-    if let Some(y) = std::env::var("ADCTRL_SCROLL").ok().and_then(|y| y.parse::<f64>().ok()) {
+    if let Some(y) = crate::hook!("ADCTRL_SCROLL").ok().and_then(|y| y.parse::<f64>().ok()) {
         let sc = sc.clone();
         glib::timeout_add_local_once(std::time::Duration::from_millis(2500), move || sc.vadjustment().set_value(y));
     }
@@ -199,19 +201,19 @@ pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label) -> gtk
         let v3 = v.clone();
         win.hooks().overview_refresh = Some(Rc::new(move || refresh(&v3, false)));
     }
-    if std::env::var("ADCTRL_OPEN").as_deref() == Ok("pause") {
+    if crate::hook!("ADCTRL_OPEN").as_deref() == Ok("pause") {
         let v2 = v.clone();
         glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || pause_sheet(&v2));
     }
     // Easter egg: opening the Overview at 04:04 in the morning (ADCTRL_EGG=404 for checking).
     if let Ok(n) = glib::DateTime::now_local() {
-        if (n.hour() == 4 && n.minute() == 4) || std::env::var("ADCTRL_EGG").as_deref() == Ok("404") {
+        if (n.hour() == 4 && n.minute() == 4) || crate::hook!("ADCTRL_EGG").as_deref() == Ok("404") {
             let w = win.clone();
             glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::egg::fire(&w, Some(t("404: ads not found")), crate::ui::egg::Kind::Note));
         }
     }
     // The protection card's egg, for checking (ADCTRL_EGG=confetti); normally 7 quick taps on its text.
-    if std::env::var("ADCTRL_EGG").as_deref() == Ok("confetti") {
+    if crate::hook!("ADCTRL_EGG").as_deref() == Ok("confetti") {
         let w = win.clone();
         glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || crate::ui::egg::fire(&w, Some(t("Ads hate this one trick")), crate::ui::egg::Kind::Confetti));
     }
@@ -463,20 +465,63 @@ fn animations_on() -> bool {
     gtk::Settings::default().map(|s| s.is_gtk_enable_animations()).unwrap_or(true)
 }
 
-/// Seconds on the widget's frame clock, for the looping animations.
-fn clock_seconds(w: &impl IsA<gtk::Widget>) -> f64 {
-    w.frame_clock().map(|c| c.frame_time() as f64 / 1e6).unwrap_or(0.0)
+/// Seconds for the looping animations.
+fn clock_seconds(_w: &impl IsA<gtk::Widget>) -> f64 {
+    glib::monotonic_time() as f64 / 1e6
 }
 
-/// Redraws [da] on every frame while it is on screen (the pulsing dots).
+thread_local! {
+    /// The pulsing dots ([keep_drawing]) and the timer that redraws them.
+    static PULSING: RefCell<(Vec<glib::WeakRef<gtk::DrawingArea>>, Option<glib::SourceId>)> = const { RefCell::new((Vec::new(), None)) };
+    /// The window's is-active is watched (to start the dots again).
+    static WATCHED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Redraws [da] 12 times a second while it is on screen (the pulsing dots): smooth enough for a slow
+/// breathing glow, and every redraw also blurs the page under the floating bars again, so not on every
+/// frame. All dots share one timer (one frame per tick), which stops when none is on screen.
 fn keep_drawing(da: &gtk::DrawingArea) {
     if !animations_on() {
         return;
     }
-    da.add_tick_callback(|w, _| {
-        w.queue_draw();
+    PULSING.with(|p| p.borrow_mut().0.push(da.downgrade()));
+    da.connect_map(|_| start_pulsing());
+    if da.is_mapped() {
+        start_pulsing();
+    }
+}
+
+fn start_pulsing() {
+    if PULSING.with(|p| p.borrow().1.is_some()) {
+        return;
+    }
+    let id = glib::timeout_add_local(std::time::Duration::from_millis(83), || {
+        let areas: Vec<gtk::DrawingArea> = PULSING.with(|p| {
+            let mut p = p.borrow_mut();
+            p.0.retain(|w| w.upgrade().is_some());
+            p.0.iter().filter_map(|w| w.upgrade()).filter(|a| a.is_mapped()).collect()
+        });
+        // In the background (another app in front, screen off): stopped until the window is active again.
+        let window = areas.first().and_then(|a| a.root()).and_downcast::<gtk::Window>();
+        if areas.is_empty() || window.as_ref().is_some_and(|w| !w.is_active()) {
+            PULSING.with(|p| p.borrow_mut().1 = None);
+            if let Some(w) = window
+                && !WATCHED.with(|x| x.replace(true))
+            {
+                w.connect_is_active_notify(|w| {
+                    if w.is_active() {
+                        start_pulsing();
+                    }
+                });
+            }
+            return glib::ControlFlow::Break;
+        }
+        for a in areas {
+            a.queue_draw();
+        }
         glib::ControlFlow::Continue
     });
+    PULSING.with(|p| p.borrow_mut().1 = Some(id));
 }
 
 /// The state chip's dot: "live" with a halo that breathes while protected, otherwise a still dot in the
@@ -805,7 +850,8 @@ fn pause_sheet(v: &Rc<View>) {
         r.set_activatable(true);
         let (v2, all2, d2) = (v.clone(), all.clone(), dialog.clone());
         r.connect_activated(move |_| {
-            if let Some(d) = d2.borrow().as_ref() {
+            let d = d2.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
             change_protection(&v2, Some(ms), all2.get());

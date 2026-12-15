@@ -20,16 +20,16 @@ row .subtitle { color: var(--ctrl-muted); opacity: 1; }
 row.warning .subtitle { color: var(--ctrl-warn); }
 /* Section labels (CtrlLabel): sentence case, 15 semibold, muted, 16 in from the card's edge. */
 preferencesgroup > box > box.header { margin-left: 16px; margin-right: 16px; margin-bottom: 4px; }
-preferencesgroup > box > box.header label.title, preferencesgroup > box > box.header label.heading { font-size: 15px; font-weight: 600; color: var(--ctrl-muted); }
+preferencesgroup > box > box.header label.title, preferencesgroup > box > box.header label.heading { font-size: 11.25pt; font-weight: 600; color: var(--ctrl-muted); }
 preferencesgroup > box > label.caption { margin-left: 16px; margin-right: 16px; }
-.section-label { font-size: 15px; font-weight: 600; color: var(--ctrl-muted); margin: 6px 0 4px 16px; }
+.section-label { font-size: 11.25pt; font-weight: 600; color: var(--ctrl-muted); margin: 6px 0 4px 16px; }
 /* Row icons (GroupRow): a 40 circle one tone up, the icon 20 in the accent. */
 image.row-tile { min-width: 40px; min-height: 40px; border-radius: 999px; background: var(--ctrl-raised); -gtk-icon-size: 20px; color: var(--accent-color); margin-right: 2px; }
 image.row-tile.critical, image.row-tile.error { color: var(--ctrl-critical); }
 image.row-tile.warn { color: var(--ctrl-warn); }
 image.row-tile.dim-label { color: var(--ctrl-muted); }
 row.error .title { color: var(--ctrl-critical); }
-.row-value { font-size: 17px; font-weight: 600; font-feature-settings: "tnum"; }
+.row-value { font-size: 12.75pt; font-weight: 600; font-feature-settings: "tnum"; }
 
 /* Switches (CtrlSwitch): 52 by 32. On: the accent track with a 24 knob carrying a tick. Off: a quiet
    track with a smaller 16 knob. */
@@ -43,7 +43,7 @@ switch:disabled { opacity: 0.4; }
 /* Buttons: the main action a strong pill (CtrlButton), secondary ones a raised pill (CtrlSecondaryButton). */
 button.suggested-action, button.pill.suggested-action { background: var(--ctrl-strong); color: var(--ctrl-on-strong); font-weight: 600; }
 button.suggested-action:disabled { background: var(--ctrl-raised); color: var(--ctrl-disabled); }
-button.pill { min-height: 56px; padding: 0 24px; font-size: 16px; font-weight: 600; }
+button.pill { min-height: 56px; padding: 0 24px; font-size: 12pt; font-weight: 600; }
 button.secondary { background: var(--ctrl-raised); color: var(--window-fg-color); min-height: 44px; padding: 0 18px; border: none; box-shadow: none; }
 button.flat.text-accent, button.flat.accent { color: var(--accent-color); }
 /* CtrlSquareButton: a 44 circle in the raised tone, the icon 20. */
@@ -87,7 +87,7 @@ row entry, row.entry { box-shadow: none; }
 .ctrl-tab .tab-pill { min-width: 24px; min-height: 26px; border-radius: 999px; background: transparent; color: var(--ctrl-muted); transition: min-width 260ms cubic-bezier(0.34, 1.56, 0.64, 1), background 200ms; }
 .ctrl-tab.selected .tab-pill { min-width: 48px; background: var(--ctrl-container); color: var(--ctrl-on-container); }
 .ctrl-tab .tab-pill image { -gtk-icon-size: 19px; }
-.ctrl-tab .tab-name { font-size: 11px; font-weight: 500; color: var(--ctrl-muted); }
+.ctrl-tab .tab-name { font-size: 8.25pt; font-weight: 500; color: var(--ctrl-muted); }
 .ctrl-tab.selected .tab-name { font-weight: 600; color: var(--window-fg-color); }
 .tab-content > viewport > clamp > box { margin-bottom: 96px; }
 
@@ -96,13 +96,13 @@ row entry, row.entry { box-shadow: none; }
 /* With the header bar's own 6 a side: the wordmark and the profile picture 16 from the edges (Gutter). */
 headerbar.ctrl-tabhead { padding: 14px 10px 10px 10px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-tabhead .round-button, headerbar.ctrl-tabhead .profile-box { margin-left: 8px; }
-.wordmark { font-size: 15px; font-weight: 500; color: var(--ctrl-muted); }
-.tab-title { font-size: 26px; font-weight: 600; letter-spacing: -0.4px; }
-.tab-title.overview { font-size: 24px; letter-spacing: -0.2px; }
-.tab-sub { font-size: 13px; color: var(--ctrl-muted); }
+.wordmark { font-size: 11.25pt; font-weight: 500; color: var(--ctrl-muted); }
+.tab-title { font-size: 19.5pt; font-weight: 600; letter-spacing: -0.4px; }
+.tab-title.overview { font-size: 18pt; letter-spacing: -0.2px; }
+.tab-sub { font-size: 9.75pt; color: var(--ctrl-muted); }
 .tab-sub.offline { color: var(--ctrl-critical); }
 /* ProfileButton: a 44 circle with the server's initial and a small accent dot while connected. */
-.profile-button { min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; background: var(--ctrl-raised); color: var(--window-fg-color); border: none; box-shadow: none; font-size: 14px; font-weight: 600; }
+.profile-button { min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; background: var(--ctrl-raised); color: var(--window-fg-color); border: none; box-shadow: none; font-size: 10.5pt; font-weight: 600; }
 .profile-dot { min-width: 8px; min-height: 8px; border-radius: 999px; background: var(--ctrl-fixed-accent); border: 2px solid var(--window-bg-color); }
 
 /* Sub screen top bars (ScreenTopBar): a 44 round back button, then the title (20, semibold). */
@@ -110,21 +110,21 @@ headerbar.ctrl-tabhead .round-button, headerbar.ctrl-tabhead .profile-box { marg
 headerbar.ctrl-backbar { padding: 12px 10px 8px 10px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-backbar .round-button.back { margin-right: 14px; }
 headerbar.ctrl-backbar .round-button.end { margin-left: 8px; }
-.back-title { font-size: 20px; font-weight: 600; letter-spacing: -0.2px; }
-.sheet-title { font-size: 20px; font-weight: 600; }
+.back-title { font-size: 15pt; font-weight: 600; letter-spacing: -0.2px; }
+.sheet-title { font-size: 15pt; font-weight: 600; }
 
 /* AdCtrl: the Overview */
 .ctrl-card { background: var(--card-bg-color); border-radius: 28px; padding: 18px; }
 /* BlockedHeroCard: a 32 card, the share as one big light number, the state chip, the chart. */
 .ctrl-hero { background: var(--card-bg-color); border-radius: 32px; padding: 20px 20px 16px 20px; }
-.hero-number { font-size: 76px; font-weight: 300; letter-spacing: -2.6px; font-feature-settings: "tnum"; }
-.hero-percent { font-size: 30px; color: var(--ctrl-muted); }
-.status-chip { border-radius: 999px; background: var(--ctrl-raised); padding: 0 11px; min-height: 28px; font-size: 13px; font-weight: 500; color: var(--ctrl-muted); }
+.hero-number { font-size: 57pt; font-weight: 300; letter-spacing: -2.6px; font-feature-settings: "tnum"; }
+.hero-percent { font-size: 22.5pt; color: var(--ctrl-muted); }
+.status-chip { border-radius: 999px; background: var(--ctrl-raised); padding: 0 11px; min-height: 28px; font-size: 9.75pt; font-weight: 500; color: var(--ctrl-muted); }
 /* ProtectionCard: a block of the accent while protected, a quiet card with a coloured icon otherwise. */
 .protection-card { border-radius: 28px; padding: 18px 16px 18px 20px; background: var(--card-bg-color); transition: background 250ms; }
 .protection-card.on { background: var(--ctrl-container); color: var(--ctrl-on-container); }
 .protection-card.on .dim-label { color: var(--ctrl-on-container); opacity: 0.8; }
-.protection-title { font-size: 19px; font-weight: 600; }
+.protection-title { font-size: 14.25pt; font-weight: 600; }
 .state-badge { border-radius: 999px; min-width: 40px; min-height: 40px; }
 .state-badge.warn { background: alpha(var(--ctrl-warn), 0.16); color: var(--ctrl-warn); }
 .state-badge.critical { background: alpha(var(--ctrl-critical), 0.16); color: var(--ctrl-critical); }
@@ -145,10 +145,10 @@ headerbar.ctrl-backbar .round-button.end { margin-left: 8px; }
 .critical { color: var(--ctrl-critical); }
 .info { color: var(--ctrl-info); }
 .tertiary { color: var(--ctrl-second); }
-.status { font-size: 14px; font-weight: 600; font-feature-settings: "tnum"; }
+.status { font-size: 10.5pt; font-weight: 600; font-feature-settings: "tnum"; }
 /* Code-like text: the system's monospace font (no fonts are bundled). */
 .mono { font-family: monospace; }
-.data { font-size: 13px; color: var(--ctrl-muted); font-feature-settings: "tnum"; }
+.data { font-size: 9.75pt; color: var(--ctrl-muted); font-feature-settings: "tnum"; }
 .code { font-family: monospace; background: var(--ctrl-raised); border-radius: 12px; padding: 10px; }
 .code.remove { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); }
 .diff-add { color: var(--ctrl-ok); background: alpha(var(--ctrl-ok), 0.08); border-radius: 4px; padding: 1px 4px; }
@@ -171,7 +171,7 @@ list.flat-list > row { background: transparent; border: none; border-radius: 0; 
 list.flat-list > row + row { box-shadow: inset 0 1px var(--ctrl-divider); }
 list.flat-list > row.activatable:hover { background: alpha(var(--window-fg-color), 0.03); }
 /* The You page's picture: a 68 tile with 22 corners in the accent. */
-.avatar-tile { border-radius: 22px; background: var(--ctrl-fixed-accent); color: var(--ctrl-on-fixed-accent); min-width: 68px; min-height: 68px; font-size: 24px; font-weight: 700; }
+.avatar-tile { border-radius: 22px; background: var(--ctrl-fixed-accent); color: var(--ctrl-on-fixed-accent); min-width: 68px; min-height: 68px; font-size: 18pt; font-weight: 700; }
 .avatar-tile.blocked { background: alpha(var(--ctrl-critical), 0.16); color: var(--ctrl-critical); }
 .small-tile { border-radius: 999px; min-width: 40px; min-height: 40px; background: var(--ctrl-raised); font-weight: 600; }
 .small-tile.persistent { color: var(--accent-color); }
@@ -180,16 +180,16 @@ list.flat-list > row.activatable:hover { background: alpha(var(--window-fg-color
 .service-tile.on { background: alpha(var(--ctrl-critical), 0.12); }
 .service-letter { border-radius: 999px; min-width: 32px; min-height: 32px; background: var(--ctrl-raised); font-weight: 600; }
 .service-tile.on .service-letter { background: alpha(var(--ctrl-critical), 0.18); color: var(--ctrl-critical); }
-.rules-editor, .rules-editor text { font-family: monospace; font-size: 13px; background: var(--card-bg-color); }
+.rules-editor, .rules-editor text { font-family: monospace; font-size: 9.75pt; background: var(--card-bg-color); }
 .rules-frame { border-radius: 28px; padding: 10px 4px; }
-.line-numbers { font-family: monospace; font-size: 13px; color: var(--ctrl-muted); }
+.line-numbers { font-family: monospace; font-size: 9.75pt; color: var(--ctrl-muted); }
 /* The app lock */
 .lock-badge { border-radius: 24px; background: var(--ctrl-container); color: var(--ctrl-on-container); min-width: 72px; min-height: 72px; }
-.brand { font-weight: 600; font-size: 12px; letter-spacing: 2px; color: var(--ctrl-muted); }
-.pin-dots { font-size: 28px; letter-spacing: 8px; }
-.pin-key { min-width: 72px; min-height: 56px; font-size: 28px; font-weight: 500; border-radius: 999px; }
+.brand { font-weight: 600; font-size: 9pt; letter-spacing: 2px; color: var(--ctrl-muted); }
+.pin-dots { font-size: 21pt; letter-spacing: 8px; }
+.pin-key { min-width: 72px; min-height: 56px; font-size: 21pt; font-weight: 500; border-radius: 999px; }
 .pin-key.flat { background: var(--card-bg-color); }
-.footer-badges { font-weight: 600; font-size: 12px; letter-spacing: 1.5px; color: var(--ctrl-muted); }
+.footer-badges { font-weight: 600; font-size: 9pt; letter-spacing: 1.5px; color: var(--ctrl-muted); }
 
 /* Easter eggs (EasterEgg.kt): a short line in a bubble of the accent's container that pops in. */
 @keyframes egg-pop {
@@ -198,14 +198,14 @@ list.flat-list > row.activatable:hover { background: alpha(var(--window-fg-color
   80% { transform: scale(0.97); }
   100% { transform: scale(1); }
 }
-.egg-note { background: var(--ctrl-container); color: var(--ctrl-on-container); border-radius: 999px; padding: 12px 20px; margin: 18px 24px 0 24px; font-size: 16px; font-weight: 600; animation: egg-pop 500ms ease-out; }
+.egg-note { background: var(--ctrl-container); color: var(--ctrl-on-container); border-radius: 999px; padding: 12px 20px; margin: 18px 24px 0 24px; font-size: 12pt; font-weight: 600; animation: egg-pop 500ms ease-out; }
 .top-name { font-weight: 500; }
 /* Empty states (EmptyState): a 72 tile in the surface tone with the icon in the accent, the title and
    a muted explanation. */
 statuspage image.icon { -gtk-icon-size: 30px; min-width: 72px; min-height: 72px; border-radius: 24px; background: var(--card-bg-color); color: var(--accent-color); opacity: 1; margin-bottom: 16px; }
-statuspage .title { font-size: 20px; font-weight: 600; }
+statuspage .title { font-size: 15pt; font-weight: 600; }
 statuspage .description { color: var(--ctrl-muted); }
-.you-name { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+.you-name { font-size: 18pt; font-weight: 700; letter-spacing: -0.5px; }
 /* The Filters sections (PrimaryScrollableTabRow): text tabs over a thin line, the open one in the
    accent with a line under it. */
 scrolledwindow.section-tabs { box-shadow: inset 0 -1px var(--ctrl-divider); }
@@ -216,3 +216,7 @@ scrolledwindow.section-tabs > viewport > box { margin: 0 12px; }
 .ctrl-tabbar.solid { background: var(--ctrl-highest); }
 /* What the floating bars blur is drawn on the page background, like Haze's backgroundColor. */
 .ctrl-blur-source { background-color: var(--window-bg-color); }
+/* The Overview's header floats over its list, blurring it under the background tone at 55% with
+   rounded bottom corners (OverviewScreen.kt's frost); solid without blur. */
+headerbar.ctrl-tabhead.frost { background: color-mix(in srgb, var(--window-bg-color) 55%, transparent); border-radius: 0 0 28px 28px; }
+.frost-frame.solid > headerbar.ctrl-tabhead.frost { background: var(--window-bg-color); }

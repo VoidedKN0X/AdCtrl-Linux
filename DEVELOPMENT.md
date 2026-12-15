@@ -1,0 +1,29 @@
+# AdCtrl for Linux phones: development
+
+Building, testing and the test hooks. What the app does and how to install it: [README.md](README.md).
+
+## Build
+
+```sh
+scripts/make-sysroot.sh                          # once: the phone's libraries (Alpine aarch64)
+scripts/build-phone.sh --release                 # cross-build for the phone
+PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
+scripts/make-release.sh                          # the release tarball
+cargo run                                        # run on this computer for testing
+python3 -I scripts/make-icon.py <AdCtrl>/app/src/main/res/ data/icons/com.vknxworks.AdCtrl.png night
+```
+
+Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <AdCtrl>/app/src/main/res`
+(with `data/i18n/manual-*.json` for the Linux-only wording).
+
+## Test hooks
+
+Test and debug hooks exist only in builds with the `testhooks` cargo feature, which is off by default
+and never used by `scripts/build-phone.sh --release` or `scripts/make-release.sh`:
+`scripts/build-phone.sh --profile phonetest --features testhooks`, `cargo test --features testhooks`.
+Release binaries contain none of them.
+
+For checking screens without touching real data (all of these only in builds with the `testhooks`
+feature): `ADCTRL_TEST=1` runs a separate instance (its own
+app id and keyring items); `ADCTRL_TAB`, `ADCTRL_PAGE`, `ADCTRL_SECTION`, `ADCTRL_OPEN`,
+`ADCTRL_FILL=address,user,password[,http]`, `ADCTRL_AUTO=ok`, `ADCTRL_DELAY`, `ADCTRL_SYNC`, `ADCTRL_SCROLL` and `ADCTRL_EGG=404|confetti` open screens directly or play an easter egg. `ADCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).

@@ -180,7 +180,8 @@ fn build_dns(win: &Window, col: &gtk::Box, d: DnsSettings) {
     let mode = UpstreamMode::from(&d.upstream_mode);
     mode_group.add(&choice_row(t("Upstream mode"), UpstreamMode::ALL.iter().map(|m| (*m, mode_label(*m).0.to_string())).collect(), Some(mode), Some("mail-send-receive-symbolic"), move |m| {
         ms.set_label(mode_label(m).1);
-        if let Some(f) = fc.borrow().as_ref() {
+        let f = fc.borrow().clone();
+        if let Some(f) = &f {
             f.mode.replace(m);
         }
         if let Some(r) = rc2.borrow().clone() {

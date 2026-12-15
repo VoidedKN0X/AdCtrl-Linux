@@ -460,12 +460,12 @@ fn reload(v: &Rc<View>) {
         });
         render_all(&v);
         // For checking screens on a device: ADCTRL_OPEN=detail|rule opens the first query.
-        if let Ok(o) = std::env::var("ADCTRL_OPEN") {
+        if let Ok(o) = crate::hook!("ADCTRL_OPEN") {
             let first = STATE.with(|s| s.borrow().items.first().cloned());
             if let Some(i) = first {
                 // SAFETY of intent: only once.
-                unsafe { std::env::remove_var("ADCTRL_OPEN") };
-                let delay = std::env::var("ADCTRL_DELAY").ok().and_then(|d| d.parse().ok()).unwrap_or(0);
+                crate::unhook!("ADCTRL_OPEN");
+                let delay = crate::hook!("ADCTRL_DELAY").ok().and_then(|d| d.parse().ok()).unwrap_or(0);
                 let v3 = v.clone();
                 glib::timeout_add_seconds_local_once(delay, move || {
                     if o == "detail" {
@@ -653,7 +653,8 @@ fn detail(win: &Window, v: &Rc<View>, item: QueryLogItem) {
     let close = {
         let d = dialog.clone();
         move || {
-            if let Some(d) = d.borrow().as_ref() {
+            let d = d.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
         }

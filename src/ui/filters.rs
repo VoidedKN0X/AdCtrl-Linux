@@ -63,7 +63,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     let content = vbox(0);
     content.set_vexpand(true);
     let v = Rc::new(View { win: win.clone(), content, section: Cell::new(Section::Lists), busy: Cell::new(false) });
-    let start = match std::env::var("ADCTRL_SECTION").as_deref() {
+    let start = match crate::hook!("ADCTRL_SECTION").as_deref() {
         Ok("rules") => Section::Rules,
         Ok("services") => Section::Services,
         Ok("rewrites") => Section::Rewrites,
@@ -267,10 +267,17 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
         let head = hbox(8);
         let hl = label(&format!("{} · {}", if allow { t("Allowlists") } else { t("Blocklists") }, lists.len()), &["section-label"]);
         hl.set_hexpand(true);
+        // One line: in French and German the button's name gives way (ellipsized), not the title.
+        hl.set_wrap(false);
         head.append(&hl);
         if !ro {
             let (v2, ex) = (v.clone(), existing.clone());
-            head.append(&button(if allow { t("Add allowlist") } else { t("Add blocklist") }, Some("list-add-symbolic"), move |_| list_sheet(&v2, None, allow, ex.clone())));
+            let add = button(if allow { t("Add allowlist") } else { t("Add blocklist") }, Some("list-add-symbolic"), move |_| list_sheet(&v2, None, allow, ex.clone()));
+            if let Some(c) = add.child().and_downcast::<adw::ButtonContent>() {
+                c.set_can_shrink(true);
+            }
+            add.set_tooltip_text(Some(if allow { t("Add allowlist") } else { t("Add blocklist") }));
+            head.append(&add);
         }
         col.append(&head);
         if lists.is_empty() {
@@ -347,7 +354,8 @@ fn list_sheet(v: &Rc<View>, list: Option<FilterList>, allow: bool, existing: Vec
             let u = url.text().trim().to_string();
             let n = if name.text().trim().is_empty() { u.clone() } else { name.text().trim().to_string() };
             let on = enabled.is_active();
-            if let Some(d) = dialog.borrow().as_ref() {
+            let d = dialog.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
             match list.clone() {
@@ -373,7 +381,8 @@ fn list_sheet(v: &Rc<View>, list: Option<FilterList>, allow: bool, existing: Vec
     if let Some(l) = list.clone() {
         let (v2, d2) = (v.clone(), dialog.clone());
         let rm = flat(t("Remove list"), move |_| {
-            if let Some(d) = d2.borrow().as_ref() {
+            let d = d2.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
             let (v3, l2) = (v2.clone(), l.clone());
@@ -987,7 +996,8 @@ fn schedule_sheet(v: &Rc<View>, initial: PauseSchedule, ro: bool) {
         }));
         let (v2, sc, d2) = (v.clone(), schedule.clone(), dialog.clone());
         save.connect_clicked(move |_| {
-            if let Some(d) = d2.borrow().as_ref() {
+            let d = d2.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
             let s = sc.borrow().clone();
@@ -1149,7 +1159,8 @@ fn rewrite_sheet(v: &Rc<View>, existing: Option<Rewrite>, taken: Vec<String>, ca
     let save = pill(if existing.is_none() { t("Add rewrite") } else { t("Save changes") }, true, {
         let (v, existing, domain, answer, dialog) = (v.clone(), existing.clone(), domain.clone(), answer.clone(), dialog.clone());
         move |_| {
-            if let Some(d) = dialog.borrow().as_ref() {
+            let d = dialog.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
             let new = Rewrite { domain: domain.text().trim().to_lowercase(), answer: answer.text().trim().to_string(), enabled: existing.as_ref().map(|e| e.enabled).unwrap_or(true) };
@@ -1181,7 +1192,8 @@ fn rewrite_sheet(v: &Rc<View>, existing: Option<Rewrite>, taken: Vec<String>, ca
     if let Some(e) = existing.clone() {
         let (v2, d2) = (v.clone(), dialog.clone());
         let del = flat(t("Delete rewrite"), move |_| {
-            if let Some(d) = d2.borrow().as_ref() {
+            let d = d2.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
             let (v3, e2) = (v2.clone(), e.clone());

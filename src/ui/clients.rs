@@ -277,7 +277,8 @@ fn edit_sheet(win: &Window, title: &str, name: String, ids: Vec<String>, support
     let save = pill(t("Save changes"), true, {
         let (ne, tv, picked, dialog) = (ne.clone(), tv.clone(), picked.clone(), dialog.clone());
         move |_| {
-            if let Some(d) = dialog.borrow().as_ref() {
+            let d = dialog.borrow().clone();
+            if let Some(d) = &d {
                 d.close();
             }
             let mut tags = picked.borrow().clone();
@@ -741,7 +742,8 @@ fn services_picker(win: &Window, all: Vec<BlockedService>, initial: Vec<String>,
     let dialog: Rc<RefCell<Option<adw::Dialog>>> = Rc::new(RefCell::new(None));
     let d2 = dialog.clone();
     b.append(&pill(t("Save changes"), true, move |_| {
-        if let Some(d) = d2.borrow().as_ref() {
+        let d = d2.borrow().clone();
+        if let Some(d) = &d {
             d.close();
         }
         let mut v = picked.borrow().clone();
@@ -762,7 +764,8 @@ fn upstreams_sheet(win: &Window, initial: Vec<String>, on: impl Fn(Vec<String>) 
     let dialog: Rc<RefCell<Option<adw::Dialog>>> = Rc::new(RefCell::new(None));
     let d2 = dialog.clone();
     b.append(&pill(t("Save changes"), true, move |_| {
-        if let Some(d) = d2.borrow().as_ref() {
+        let d = d2.borrow().clone();
+        if let Some(d) = &d {
             d.close();
         }
         on(text_of(&tv).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect());
@@ -844,7 +847,8 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
                         let r = action_row(t(name), None, Some("alarm-symbolic"), {
                             let (c, d) = (c.clone(), dialog.clone());
                             move || {
-                                if let Some(d) = d.borrow().as_ref() {
+                                let d = d.borrow().clone();
+                                if let Some(d) = &d {
                                     d.close();
                                 }
                                 let end = now_ms() + ms;

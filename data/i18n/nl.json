@@ -808,5 +808,7 @@
 "{server} · back on when the timer ends": "{server} · gaat weer aan als de tijd om is",
 "{server}: {text}": "{server}: {text}",
 "{steps} changes are made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.": "Er worden {steps} wijzigingen gemaakt op {target} zodat wat je koos overeenkomt met {source}. De servers worden vlak voor het kopiëren nog eens vergeleken.",
-"{value} ms": "{value} ms"
+"{value} ms": "{value} ms",
+"Run in the background": "Op de achtergrond draaien",
+"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Houdt AdCtrl actief nadat je het sluit en start het wanneer je inlogt. Uit: geen achtergrondcontroles, push of geplande pauzes zolang het gesloten is."
 }

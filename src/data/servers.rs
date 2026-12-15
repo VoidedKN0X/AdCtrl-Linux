@@ -81,6 +81,7 @@ fn persist(s: &Stored) {
     if let Ok(j) = serde_json::to_vec_pretty(s) {
         let tmp = p.with_extension("tmp");
         if std::fs::write(&tmp, j).is_ok() {
+            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
             let _ = std::fs::rename(tmp, p);
         }
     }
@@ -284,8 +285,7 @@ fn attrs(id: &str) -> HashMap<&'static str, String> {
 }
 
 async fn keyring() -> Option<oo7::Keyring> {
-    let kr = oo7::Keyring::new().await.ok()?;
-    kr.unlock().await.ok();
+    let kr = crate::data::keyring().await.ok()?;
     Some(kr)
 }
 

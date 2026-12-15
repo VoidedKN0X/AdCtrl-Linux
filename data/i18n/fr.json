@@ -808,5 +808,7 @@
 "{server} · back on when the timer ends": "{server} · réactivée à la fin du minuteur",
 "{server}: {text}": "{server} : {text}",
 "{steps} changes are made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.": "{steps} modifications sont faites sur {target} pour que ce que vous avez choisi corresponde à {source}. Les serveurs sont comparés encore une fois juste avant la copie.",
-"{value} ms": "{value} ms"
+"{value} ms": "{value} ms",
+"Run in the background": "Fonctionner en arrière-plan",
+"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Garde AdCtrl actif après sa fermeture et le lance à la connexion. Désactivé : ni vérifications en arrière-plan, ni push, ni pauses programmées tant qu'il est fermé."
 }

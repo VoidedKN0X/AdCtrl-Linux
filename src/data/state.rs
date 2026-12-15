@@ -21,6 +21,7 @@ fn write<T: Serialize>(name: &str, v: &T) {
     let p = dir().join(name);
     let tmp = p.with_extension("tmp");
     if std::fs::write(&tmp, serde_json::to_vec_pretty(v).unwrap_or_default()).is_ok() {
+        let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
         let _ = std::fs::rename(tmp, p);
     }
 }
@@ -177,27 +178,25 @@ pub async fn save_pause_secret(id: &str, password: &str) {
         clear_pause_secret(id).await;
         return;
     }
-    if let Ok(kr) = oo7::Keyring::new().await {
-        kr.unlock().await.ok();
+    if let Ok(kr) = crate::data::keyring().await {
         let _ = kr.create_item("AdCtrl: ending a client pause", &secret_attrs(id), password.as_bytes().to_vec(), true).await;
     }
 }
 
 pub async fn read_pause_secret(id: &str) -> Option<String> {
-    let kr = oo7::Keyring::new().await.ok()?;
-    kr.unlock().await.ok();
+    let kr = crate::data::keyring().await.ok()?;
     let s = kr.search_items(&secret_attrs(id)).await.ok()?.first()?.secret().await.ok()?;
     String::from_utf8(s.to_vec()).ok().filter(|p| !p.is_empty())
 }
 
 pub async fn clear_pause_secret(id: &str) {
-    if let Ok(kr) = oo7::Keyring::new().await {
+    if let Ok(kr) = crate::data::keyring().await {
         let _ = kr.delete(&secret_attrs(id)).await;
     }
 }
 
 pub async fn clear_all_pause_secrets() {
-    if let Ok(kr) = oo7::Keyring::new().await {
+    if let Ok(kr) = crate::data::keyring().await {
         let _ = kr.delete(&HashMap::from([("application", crate::app_id()), ("kind", "pause-end")])).await;
     }
 }

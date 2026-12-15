@@ -21,5 +21,7 @@
  "{n} hour ago": "{n} uur geleden",
  "{n} hours ago": "{n} uur geleden",
  "{n} minute ago": "{n} minuut geleden",
- "{n} minutes ago": "{n} minuten geleden"
+ "{n} minutes ago": "{n} minuten geleden",
+ "Run in the background": "Op de achtergrond draaien",
+ "Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Houdt AdCtrl actief nadat je het sluit en start het wanneer je inlogt. Uit: geen achtergrondcontroles, push of geplande pauzes zolang het gesloten is."
 }

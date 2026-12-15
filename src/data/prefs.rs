@@ -41,6 +41,9 @@ pub struct Prefs {
     pub hide_recents: bool,
     // Notifications
     pub polling: bool,
+    /// "Run in the background": AdCtrl keeps running after its window closes and starts at login
+    /// while checks or timed jobs need it. Off: nothing runs while it's closed.
+    pub run_in_background: bool,
     pub interval_minutes: u32,
     pub push: bool,
     pub events: Vec<String>,
@@ -67,6 +70,7 @@ impl Default for Prefs {
             hide_screenshots: false,
             hide_recents: false,
             polling: false,
+            run_in_background: true,
             interval_minutes: 15,
             push: false,
             events: vec!["PROTECTION_OFF".into(), "PAUSED_LONG".into(), "UNREACHABLE".into()],
@@ -109,6 +113,7 @@ pub fn save(p: &Prefs) {
     if let Ok(j) = serde_json::to_vec_pretty(p) {
         let tmp = path.with_extension("tmp");
         if std::fs::write(&tmp, j).is_ok() {
+            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
             let _ = std::fs::rename(tmp, path);
         }
     }
@@ -134,10 +139,28 @@ pub fn set_autostart(on: bool) {
         let _ = std::fs::remove_file(file);
         return;
     }
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "adctrl".into());
+    // Written again when it differs (a path that changed, or one with " (deleted)" from an update).
+    let exe = installed_exe();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(
-        file,
-        format!("[Desktop Entry]\nType=Application\nName=AdCtrl (background checks)\nComment=Checks your AdGuard Home servers and runs timed pauses\nExec={exe} --background\nIcon=com.vknxworks.AdCtrl\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"),
-    );
+    let text = format!("[Desktop Entry]\nType=Application\nName=AdCtrl (background checks)\nComment=Checks your AdGuard Home servers and runs timed pauses\nExec={exe} --background\nIcon=com.vknxworks.AdCtrl\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n");
+    if std::fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
+        let _ = std::fs::write(file, text);
+    }
+}
+
+/// The path to start AdCtrl by (autostart): the running binary's, without the " (deleted)" Linux adds
+/// to /proc/self/exe while an update replaces the file; if that file is gone, the installed one in
+/// ~/.local/bin, or just the program's name.
+pub fn installed_exe() -> String {
+    let exe = std::env::current_exe().ok().map(|p| p.display().to_string()).unwrap_or_default();
+    let exe = exe.strip_suffix(" (deleted)").unwrap_or(&exe).to_string();
+    let name = std::path::Path::new(&exe).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "adctrl".into());
+    let local = gtk::glib::home_dir().join(".local/bin").join(&name);
+    if !exe.is_empty() && std::path::Path::new(&exe).is_file() {
+        exe
+    } else if local.is_file() {
+        local.display().to_string()
+    } else {
+        name
+    }
 }

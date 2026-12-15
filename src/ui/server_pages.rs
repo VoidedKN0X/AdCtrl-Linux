@@ -396,7 +396,7 @@ pub fn sync(win: &Window) -> adw::NavigationPage {
     let targets: Vec<Server> = servers::all().into_iter().filter(|s| Some(&s.id) != source.as_ref().map(|x| &x.id) && !s.read_only).collect();
     let st = Rc::new(SyncState { target: RefCell::new(targets.first().cloned()), parts: RefCell::new(sync::PARTS.to_vec()), plan: RefCell::new(None), busy: Cell::new(false), progress: Cell::new(None), failures: RefCell::new(vec![]) });
     build_sync(win, &col, &st);
-    if std::env::var_os("ADCTRL_SYNC").is_some() {
+    if crate::hook_os!("ADCTRL_SYNC").is_some() {
         compare(win, &col, &st, None);
     }
     page

@@ -177,6 +177,12 @@ fn build_notifications(win: &Window, col: &gtk::Box) {
             prefs::update(|p| p.interval_minutes = m);
         }));
     }
+    let (w, c) = (win.clone(), col.clone());
+    g.add(&switch_row(t("Run in the background"), Some(t("Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.")), Some("system-run-symbolic"), p.run_in_background, move |on| {
+        prefs::update(|p| p.run_in_background = on);
+        crate::bg::update_hold();
+        rebuild(&w, &c);
+    }));
     let states = crate::data::state::check_states();
     for s in crate::data::servers::all() {
         let st = states.get(&s.id);

@@ -32,8 +32,7 @@ async fn key() -> Option<[u8; 32]> {
     if let Some(k) = *KEY.lock().unwrap() {
         return Some(k);
     }
-    let kr = oo7::Keyring::new().await.ok()?;
-    kr.unlock().await.ok();
+    let kr = crate::data::keyring().await.ok()?;
     let found = kr.search_items(&attrs()).await.ok()?;
     let k: [u8; 32] = if let Some(item) = found.first() {
         let s = item.secret().await.ok()?;
@@ -58,6 +57,7 @@ pub async fn save(snap: &OverviewSnapshot) {
     let p = dir().join(format!("{}.json", snap.server_id));
     let tmp = p.with_extension("tmp");
     if std::fs::write(&tmp, out).is_ok() {
+        let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
         let _ = std::fs::rename(tmp, p);
     }
 }
