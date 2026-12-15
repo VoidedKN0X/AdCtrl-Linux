@@ -27,3 +27,13 @@ For checking screens without touching real data (all of these only in builds wit
 feature): `ADCTRL_TEST=1` runs a separate instance (its own
 app id and keyring items); `ADCTRL_TAB`, `ADCTRL_PAGE`, `ADCTRL_SECTION`, `ADCTRL_OPEN`,
 `ADCTRL_FILL=address,user,password[,http]`, `ADCTRL_AUTO=ok`, `ADCTRL_DELAY`, `ADCTRL_SYNC`, `ADCTRL_SCROLL` and `ADCTRL_EGG=404|confetti` open screens directly or play an easter egg. `ADCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).
+
+### Long runs and large text
+
+In builds with the `testhooks` feature: `ADCTRL_TEST_SOAK=<seconds>` goes back to the first screen and on to
+the next tab or screen every that many seconds, round and round (`ADCTRL_TEST_SOAK_ONLY=a,b`: only those
+steps), to watch memory, threads and file descriptors over a long run (`src/ui/soak.rs`, shared by the Ctrl
+apps). `ADCTRL_TEST_FONT=1.25` (or `CTRL_FONT_SCALE=1.25`) makes every text as large as the phone's text size
+setting at 125 %; with either, `TEST overflow` lines name anything that sticks out of the window.
+Closed screens are freed by `src/ui/release.rs` (shared and identical in every Ctrl app);
+`CTRL_TEST_RELEASE=1` prints whether each one really went.

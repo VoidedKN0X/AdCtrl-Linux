@@ -136,12 +136,13 @@ pub fn notifications(win: &Window) -> adw::NavigationPage {
     let col = column();
     let page = sub_page(t("Notifications"), &scrolled(&col));
     build_notifications(win, &col);
-    let (w, c) = (win.clone(), col.clone());
-    // The push status and last checks change by themselves: look again now and then.
+    let w = win.clone();
+    // The push status and last checks change by themselves: look again now and then (while the
+    // screen exists: the timer holds it only weakly).
     let weak = col.downgrade();
     glib::timeout_add_seconds_local(5, move || {
-        let Some(c2) = weak.upgrade() else { return glib::ControlFlow::Break };
-        if c2.is_mapped() && c2.focus_child().is_none() {
+        let Some(c) = weak.upgrade() else { return glib::ControlFlow::Break };
+        if c.is_mapped() && c.focus_child().is_none() {
             clear(&c);
             build_notifications(&w, &c);
         }

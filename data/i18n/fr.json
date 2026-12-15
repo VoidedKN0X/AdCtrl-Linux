@@ -355,6 +355,7 @@
 "Keep queries for": "Conserver les requêtes pendant",
 "Keep statistics": "Tenir des statistiques",
 "Keep statistics for": "Conserver les statistiques pendant",
+"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Garde AdCtrl actif après sa fermeture et le lance à la connexion. Désactivé : ni vérifications en arrière-plan, ni push, ni pauses programmées tant qu'il est fermé.",
 "Kept: allow rules with $important win over block rules, so the domain may stay allowed until you remove it.": "Conservée : les règles d’autorisation avec $important l’emportent sur les règles de blocage, le domaine peut donc rester autorisé jusqu’à ce que vous la supprimiez.",
 "Kept: the allow rule below is added next to it. With $important it wins over your block rule.": "Conservée : la règle d’autorisation ci-dessous est ajoutée à côté. Avec $important, elle l’emporte sur votre règle de blocage.",
 "Key type": "Type de clé",
@@ -540,6 +541,7 @@
 "Rewrites": "Réécritures",
 "Rewritten": "Réécrites",
 "Rewritten to {name}": "Réécrit en {name}",
+"Run in the background": "Fonctionner en arrière-plan",
 "Runs the background check right away whenever something posts to AdCtrl's push address": "Lance immédiatement la vérification en arrière-plan chaque fois que quelque chose est envoyé à l’adresse push d’AdCtrl",
 "Safe browsing": "Navigation sécurisée",
 "Safe browsing, parental control, safe search": "Navigation sécurisée, contrôle parental, recherche sécurisée",
@@ -808,7 +810,5 @@
 "{server} · back on when the timer ends": "{server} · réactivée à la fin du minuteur",
 "{server}: {text}": "{server} : {text}",
 "{steps} changes are made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.": "{steps} modifications sont faites sur {target} pour que ce que vous avez choisi corresponde à {source}. Les serveurs sont comparés encore une fois juste avant la copie.",
-"{value} ms": "{value} ms",
-"Run in the background": "Fonctionner en arrière-plan",
-"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Garde AdCtrl actif après sa fermeture et le lance à la connexion. Désactivé : ni vérifications en arrière-plan, ni push, ni pauses programmées tant qu'il est fermé."
+"{value} ms": "{value} ms"
 }

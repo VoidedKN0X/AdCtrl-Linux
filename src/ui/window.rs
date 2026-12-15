@@ -55,6 +55,7 @@ impl Window {
         let layer = gtk::Overlay::new();
         layer.set_child(Some(&toasts));
         let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&layer).build();
+        crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|w| {
             if crate::bg::wanted() {
                 // Background checks and timed jobs keep running; the app locks.

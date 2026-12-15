@@ -404,6 +404,7 @@ fn list_sheet(v: &Rc<View>, list: Option<FilterList>, allow: bool, existing: Vec
             move |cat: Category| {
                 while let Some(c) = picks.first_child() {
                     picks.remove(&c);
+                    crate::ui::release::removed(&c);
                 }
                 for k in known_lists::ALL.iter().filter(|k| k.category == cat) {
                     let u = k.url();
@@ -599,6 +600,7 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
             empty_note.set_visible(text.trim().is_empty());
             while let Some(c) = hints_box.first_child() {
                 hints_box.remove(&c);
+                crate::ui::release::removed(&c);
             }
             for h in hints.iter() {
                 let col = vbox(2);
@@ -985,6 +987,8 @@ fn schedule_sheet(v: &Rc<View>, initial: PauseSchedule, ro: bool) {
         })
     };
     draw.replace(Some(redraw.clone()));
+    // The closure holds itself through draw: let go of it when the screen closes (release.rs).
+    crate::ui::release::on_close(&days, { let c = draw.clone(); move || drop(c.take()) });
     redraw();
     let dialog: Rc<RefCell<Option<adw::Dialog>>> = Rc::new(RefCell::new(None));
     if !ro {

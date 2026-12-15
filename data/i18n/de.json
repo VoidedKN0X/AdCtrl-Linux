@@ -355,6 +355,7 @@
 "Keep queries for": "Anfragen aufbewahren für",
 "Keep statistics": "Statistiken führen",
 "Keep statistics for": "Statistiken aufbewahren für",
+"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Lässt AdCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Hintergrundprüfungen, kein Push und keine geplanten Pausen, solange es geschlossen ist.",
 "Kept: allow rules with $important win over block rules, so the domain may stay allowed until you remove it.": "Behalten: Zulassungsregeln mit $important gewinnen gegen Sperrregeln, die Domain kann also zugelassen bleiben, bis du sie entfernst.",
 "Kept: the allow rule below is added next to it. With $important it wins over your block rule.": "Behalten: Die Zulassungsregel unten wird daneben hinzugefügt. Mit $important gewinnt sie gegen deine Sperrregel.",
 "Key type": "Schlüsseltyp",
@@ -540,6 +541,7 @@
 "Rewrites": "Umschreibungen",
 "Rewritten": "Umgeschrieben",
 "Rewritten to {name}": "Umgeschrieben auf {name}",
+"Run in the background": "Im Hintergrund ausführen",
 "Runs the background check right away whenever something posts to AdCtrl's push address": "Startet die Hintergrundprüfung sofort, wann immer etwas an die Push-Adresse von AdCtrl sendet",
 "Safe browsing": "Safe Browsing",
 "Safe browsing, parental control, safe search": "Safe Browsing, Kindersicherung, SafeSearch",
@@ -808,7 +810,5 @@
 "{server} · back on when the timer ends": "{server} · geht wieder an, wenn die Zeit abläuft",
 "{server}: {text}": "{server}: {text}",
 "{steps} changes are made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.": "Auf {target} werden {steps} Änderungen vorgenommen, damit deine Auswahl {source} entspricht. Direkt vor dem Kopieren werden die Server noch einmal verglichen.",
-"{value} ms": "{value} ms",
-"Run in the background": "Im Hintergrund ausführen",
-"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Lässt AdCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Hintergrundprüfungen, kein Push und keine geplanten Pausen, solange es geschlossen ist."
+"{value} ms": "{value} ms"
 }

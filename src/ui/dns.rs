@@ -231,8 +231,13 @@ fn build_dns(win: &Window, col: &gtk::Box, d: DnsSettings) {
     };
     refresh_buttons();
     for tv in [&form.upstreams, &form.fallback, &form.bootstrap, &form.private] {
-        let r = refresh_buttons.clone();
-        tv.buffer().connect_changed(move |_| r());
+        // The buffer isn't a widget (release.rs doesn't drop its handlers): it holds the check only weakly.
+        let r = crate::ui::release::tie(tv, refresh_buttons.clone());
+        tv.buffer().connect_changed(move |_| {
+            if let Some(r) = r.upgrade() {
+                r();
+            }
+        });
     }
     for e in [&form.size, &form.ttl_min, &form.ttl_max] {
         let r = refresh_buttons.clone();
@@ -243,6 +248,8 @@ fn build_dns(win: &Window, col: &gtk::Box, d: DnsSettings) {
         s.connect_active_notify(move |_| r());
     }
     refresh_cell.replace(Some(refresh_buttons.clone()));
+    // The closure holds itself through refresh_cell: let go of it when the screen closes (release.rs).
+    crate::ui::release::on_close(&mode_group, { let c = refresh_cell.clone(); move || drop(c.take()) });
     {
         let (w, form, results) = (win.clone(), form.clone(), results.clone());
         test.connect_clicked(move |b| {

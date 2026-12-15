@@ -176,27 +176,6 @@ pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_sp
     }
     {
         let v2 = v.clone();
-        let weak = outer.downgrade();
-        glib::timeout_add_seconds_local(1, move || {
-            if weak.upgrade().is_none() {
-                return glib::ControlFlow::Break;
-            }
-            let until = STATE.with(|s| s.borrow().paused_until);
-            if until > 0 {
-                if now_ms() >= until {
-                    STATE.with(|s| s.borrow_mut().paused_until = 0);
-                    refresh_status(&v2);
-                } else {
-                    for (l, f) in v2.live.borrow().iter() {
-                        l.set_label(&f());
-                    }
-                }
-            }
-            glib::ControlFlow::Continue
-        });
-    }
-    {
-        let v2 = v.clone();
         win.hooks().open_pause = Some(Rc::new(move || pause_sheet(&v2)));
         let v3 = v.clone();
         win.hooks().overview_refresh = Some(Rc::new(move || refresh(&v3, false)));
@@ -271,6 +250,38 @@ fn refresh(v: &Rc<View>, force: bool) {
         }
         render(&v);
     });
+}
+
+thread_local! {
+    /// The countdown's one-second tick: only while protection is paused (no wake-ups otherwise).
+    static TICKER: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
+}
+
+/// Starts the countdown's tick when protection is paused; it stops by itself when the pause ends or
+/// the Overview goes.
+fn sync_ticker(v: &Rc<View>) {
+    if STATE.with(|s| s.borrow().paused_until) <= 0 || TICKER.with(|t| t.borrow().is_some()) {
+        return;
+    }
+    let weak = Rc::downgrade(v);
+    let id = glib::timeout_add_seconds_local(1, move || {
+        let until = STATE.with(|s| s.borrow().paused_until);
+        let Some(v) = weak.upgrade().filter(|_| until > 0) else {
+            TICKER.with(|t| t.replace(None));
+            return glib::ControlFlow::Break;
+        };
+        if now_ms() >= until {
+            STATE.with(|s| s.borrow_mut().paused_until = 0);
+            TICKER.with(|t| t.replace(None));
+            refresh_status(&v);
+            return glib::ControlFlow::Break;
+        }
+        for (l, f) in v.live.borrow().iter() {
+            l.set_label(&f());
+        }
+        glib::ControlFlow::Continue
+    });
+    TICKER.with(|t| t.replace(Some(id)));
 }
 
 /// Status only: after changing protection, and when the countdown runs out.
@@ -367,6 +378,7 @@ pub fn connection_banner(win: &Window, e: &crate::api::AghError) -> gtk::Box {
 }
 
 fn render(v: &Rc<View>) {
+    sync_ticker(v);
     render_banner(v);
     clear(&v.content);
     v.live.borrow_mut().clear();

@@ -355,6 +355,7 @@
 "Keep queries for": "Query's bewaren gedurende",
 "Keep statistics": "Statistieken bijhouden",
 "Keep statistics for": "Statistieken bewaren gedurende",
+"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Houdt AdCtrl actief nadat je het sluit en start het wanneer je inlogt. Uit: geen achtergrondcontroles, push of geplande pauzes zolang het gesloten is.",
 "Kept: allow rules with $important win over block rules, so the domain may stay allowed until you remove it.": "Behouden: toelatingsregels met $important winnen van blokkeerregels, dus het domein kan toegelaten blijven tot je die verwijdert.",
 "Kept: the allow rule below is added next to it. With $important it wins over your block rule.": "Behouden: de toelatingsregel hieronder wordt ernaast toegevoegd. Met $important wint die van je blokkeerregel.",
 "Key type": "Sleuteltype",
@@ -540,6 +541,7 @@
 "Rewrites": "Herschrijvingen",
 "Rewritten": "Herschreven",
 "Rewritten to {name}": "Herschreven naar {name}",
+"Run in the background": "Op de achtergrond draaien",
 "Runs the background check right away whenever something posts to AdCtrl's push address": "Start de achtergrondcontrole meteen telkens als iets naar het pushadres van AdCtrl post",
 "Safe browsing": "Veilig browsen",
 "Safe browsing, parental control, safe search": "Veilig browsen, ouderlijk toezicht, veilig zoeken",
@@ -808,7 +810,5 @@
 "{server} · back on when the timer ends": "{server} · gaat weer aan als de tijd om is",
 "{server}: {text}": "{server}: {text}",
 "{steps} changes are made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.": "Er worden {steps} wijzigingen gemaakt op {target} zodat wat je koos overeenkomt met {source}. De servers worden vlak voor het kopiëren nog eens vergeleken.",
-"{value} ms": "{value} ms",
-"Run in the background": "Op de achtergrond draaien",
-"Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Houdt AdCtrl actief nadat je het sluit en start het wanneer je inlogt. Uit: geen achtergrondcontroles, push of geplande pauzes zolang het gesloten is."
+"{value} ms": "{value} ms"
 }

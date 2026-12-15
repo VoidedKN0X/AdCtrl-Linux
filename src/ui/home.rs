@@ -192,6 +192,21 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // The bar floats over the page with the page blurred behind it (blurbar.rs), like Android's Haze.
     let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
     bar_blur.set_valign(gtk::Align::End);
+    // On the Overview (two blurred bars over one list) the tab bar follows the list with the blur it
+    // has, like the header, and blurs again when it stops; the other tabs blur every frame (v4).
+    {
+        let (st, list) = (stack.clone(), std::rc::Rc::new(std::cell::RefCell::new(None::<gtk::ScrolledWindow>)));
+        bar_blur.set_tracker(move || {
+            if st.visible_child_name().as_deref() != Some("overview") {
+                return None;
+            }
+            if list.borrow().is_none() {
+                *list.borrow_mut() = st.visible_child().and_then(|c| first_scrolled(&c));
+            }
+            let sw = list.borrow().clone()?;
+            sw.is_mapped().then(|| (0.0, -sw.vadjustment().value(), 0))
+        });
+    }
     overlay.add_overlay(&bar_blur);
     // Tablets and landscape: the tabs move to the header.
     let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 700.0, adw::LengthUnit::Sp));
@@ -215,6 +230,21 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         crate::unhook!("ADCTRL_PAGE");
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || crate::ui::you::open_named(&w, &p));
+    }
+    // ADCTRL_TEST_SOAK=<secs> (testhooks builds): every few seconds the next tab or screen, for long runs.
+    #[cfg(feature = "testhooks")]
+    {
+        use crate::ui::soak::Step;
+        let mut steps: Vec<Step> = vec![];
+        for tab in ["overview", "queries", "filters", "clients"] {
+            let s = stack.clone();
+            steps.push((tab, Rc::new(move || s.set_visible_child_name(tab))));
+        }
+        for p in ["you", "settings", "notifications", "servers", "dns", "logs", "encryption", "dhcp", "sync", "checkhost", "client:192.168.1.20"] {
+            let w = win.clone();
+            steps.push((p, Rc::new(move || crate::ui::you::open_named(&w, p))));
+        }
+        crate::ui::soak::start(win.widget(), "ADCTRL_TEST_SOAK", "ADCTRL_TEST_FONT", steps);
     }
     // ADCTRL_TEST_FRAMES=12 (testhooks builds): after 12 s, scrolls the open tab's list for 4 s and prints
     // the frame times.

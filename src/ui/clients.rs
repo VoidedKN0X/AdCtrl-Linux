@@ -207,6 +207,8 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
         })
     };
     render.replace(Some(r.clone()));
+    // The closure holds itself through render: let go of it when the screen closes (release.rs).
+    crate::ui::release::on_close(&col, { let c = render.clone(); move || drop(c.take()) });
     let r2 = r.clone();
     search.connect_search_changed(move |_| r2());
     r();
@@ -312,6 +314,8 @@ fn edit_sheet(win: &Window, title: &str, name: String, ids: Vec<String>, support
     let c2 = check.clone();
     ne.connect_changed(move |_| c2());
     let c3 = check.clone();
+    // The buffer isn't a widget (release.rs doesn't drop its handlers): drop them with the view.
+    crate::ui::release::on_close(&tv, { let b: gtk::glib::Object = tv.buffer().upcast(); move || unsafe { gtk::glib::gobject_ffi::g_signal_handlers_destroy(b.as_ptr()) } });
     tv.buffer().connect_changed(move |_| c3());
     b.append(&save);
     dialog.replace(Some(sheet(win.widget(), title, &b)));
@@ -333,6 +337,8 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
         })
     };
     render.replace(Some(r.clone()));
+    // The closure holds itself through render: let go of it when the screen closes (release.rs).
+    crate::ui::release::on_close(&col, { let c = render.clone(); move || drop(c.take()) });
     col.append(&spinner());
     let w = win.clone();
     rt::spawn_local(async move {

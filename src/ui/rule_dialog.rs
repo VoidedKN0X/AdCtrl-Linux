@@ -67,6 +67,7 @@ pub fn open(win: &Window, target: RuleTarget, after: impl Fn() + 'static) {
     let dynamic = vbox(6);
     // Renders the part that depends on the opposing rules and the rule shown.
     let redraw: Rc<dyn Fn()> = {
+        let tie_owner = dynamic.clone();
         let (dynamic, opposing, remove_opposing, current_rule, d) = (dynamic.clone(), opposing.clone(), remove_opposing.clone(), current_rule.clone(), d.clone());
         let me: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
         let me2 = me.clone();
@@ -112,6 +113,8 @@ pub fn open(win: &Window, target: RuleTarget, after: impl Fn() + 'static) {
             dynamic.append(&label(if block { t("Devices may keep using an answer they already have until it expires.") } else { t("$important makes this allow rule win over every blocklist, blocked service, safe browsing and parental control. Devices may keep the old answer until it expires.") }, &["caption", "dim-label"]));
         });
         me.replace(Some(f.clone()));
+        // The closure holds itself through me: let go of it when the screen closes (release.rs).
+        crate::ui::release::on_close(&tie_owner, { let c = me.clone(); move || drop(c.take()) });
         f
     };
     let reload: Rc<dyn Fn()> = {

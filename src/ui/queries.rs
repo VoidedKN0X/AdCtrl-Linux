@@ -365,6 +365,7 @@ fn query_row(i: &QueryLogItem, names: &HashMap<i64, String>) -> gtk::ListBoxRow 
 fn render_all(v: &Rc<View>) {
     while let Some(c) = v.list.first_child() {
         v.list.remove(&c);
+        crate::ui::release::removed(&c);
     }
     let (items, names) = STATE.with(|s| (s.borrow().items.clone(), s.borrow().names.clone()));
     for i in &items {
@@ -792,6 +793,7 @@ pub fn check_host_page(win: &Window, host: String, client: String) -> adw::Navig
     let result = vbox(8);
     let checked = Rc::new(RefCell::new(String::new()));
     let run: Rc<dyn Fn()> = {
+        let tie_owner = result.clone();
         let (w, he, ce, qtype, result, checked) = (win.clone(), he.clone(), ce.clone(), qtype.clone(), result.clone(), checked.clone());
         let me: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
         let me2 = me.clone();
@@ -821,6 +823,8 @@ pub fn check_host_page(win: &Window, host: String, client: String) -> adw::Navig
             });
         });
         me.replace(Some(f.clone()));
+        // The closure holds itself through me: let go of it when the screen closes (release.rs).
+        crate::ui::release::on_close(&tie_owner, { let c = me.clone(); move || drop(c.take()) });
         f
     };
     let r2 = run.clone();
