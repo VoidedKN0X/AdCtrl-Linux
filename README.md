@@ -1,6 +1,6 @@
 # AdCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/AdCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/AdCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/AdCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/AdCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/AdCtrl-Linux?label=release)](https://github.com/VoidedKN0X/AdCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 A native GTK4/libadwaita version of [AdCtrl](https://github.com/VoidedKN0X/AdCtrl), the app that
 controls your [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) DNS server, for Linux
@@ -17,31 +17,6 @@ emulation, no web view.
   <img src="data/screenshots/2-queries.png" width="200" alt="Query log with filters and search">
   <img src="data/screenshots/3-filters.png" width="200" alt="Blocklists, custom rules, services and rewrites">
 </p>
-
-## Install on your phone (postmarketOS / Alpine, aarch64)
-
-**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
-
-```sh
-sudo apk add adctrl
-```
-
-It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
-
-**Or by hand, from a release:**
-
-Download `AdCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
-[latest release](https://github.com/VoidedKN0X/AdCtrl-Linux/releases/latest), then on the phone:
-
-```sh
-sudo apk add gtk4.0 libadwaita gnome-keyring
-tar xzf AdCtrl-Linux-*-aarch64-alpine.tar.gz && cd AdCtrl-Linux-*-aarch64-alpine
-sh install.sh
-```
-
-Open AdCtrl and enter the address you open AdGuard Home's web interface on (like
-`https://adguard.example.com` or `192.168.1.2:3000`; without `http://` AdCtrl uses HTTPS), and the
-username and password you sign in with there. AdGuard Home v0.107.37 or newer.
 
 ## Features
 
@@ -120,12 +95,52 @@ password. On an OpenWrt router running AdGuard Home, one cron line checks every 
 */5 * * * * uclient-fetch -q -O /dev/null --post-data=check 'https://ntfy.example.com/upAbC123?up=1'
 ```
 
+## Install on your phone (postmarketOS / Alpine, aarch64)
+
+**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
+
+```sh
+sudo apk add adctrl
+```
+
+It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
+
+**Or by hand, from a release:**
+
+Download `AdCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
+[latest release](https://github.com/VoidedKN0X/AdCtrl-Linux/releases/latest), then on the phone:
+
+```sh
+sudo apk add gtk4.0 libadwaita gnome-keyring
+tar xzf AdCtrl-Linux-*-aarch64-alpine.tar.gz && cd AdCtrl-Linux-*-aarch64-alpine
+sh install.sh
+```
+
+Open AdCtrl and enter the address you open AdGuard Home's web interface on (like
+`https://adguard.example.com` or `192.168.1.2:3000`; without `http://` AdCtrl uses HTTPS), and the
+username and password you sign in with there. AdGuard Home v0.107.37 or newer.
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum AdCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify AdCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/AdCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
 ## Privacy
 
 AdCtrl only talks to the AdGuard Home servers you add (and, if you turn on push, the ntfy server
 you enter). No analytics, no crash reports, no third parties. Passwords stay in the phone's keyring;
 the app lock can seal them with your PIN. **Run in the background** (Settings › Notifications) decides
 whether AdCtrl keeps running after you close it: off, nothing of AdCtrl runs or starts at login.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/AdCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
 
 ## Not possible on Phosh
 
@@ -144,17 +159,6 @@ connect to the ntfy server you enter.
 ## Development
 
 Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
-
-## Built by GitHub
-
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
-
-**Check a download.** Compare `sha256sum AdCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify AdCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/AdCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
 
 ## The Ctrl series
 

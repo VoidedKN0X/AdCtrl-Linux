@@ -1,0 +1,22 @@
+# Weekly, grouped update proposals: one pull request for the crates, one for the workflow actions.
+# Merging one never makes a release: that only happens when the version in Cargo.toml goes up.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    groups:
+      crates:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]
