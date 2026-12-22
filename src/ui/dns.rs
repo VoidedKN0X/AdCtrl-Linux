@@ -85,7 +85,7 @@ impl Form {
         let from_file = !self.loaded.upstream_dns_file.trim().is_empty();
         let mut servers_ok = true;
         let lines = [
-            (&self.upstreams, &self.up_note, true, true, t("Like 9.9.9.9, tls://dns.quad9.net or https://dns.quad9.net/dns-query. [/example.lan/]192.168.1.1 sends one domain to its own server.").to_string()),
+            (&self.upstreams, &self.up_note, true, true, t("Like 9.9.9.9, tls://dns.quad9.net or https://dns.quad9.net/dns-query. [/example.lan/]192.168.0.1 sends one domain to its own server.").to_string()),
             (&self.fallback, &self.fb_note, true, true, t("Used only when the upstream servers don't answer. Can be empty.").to_string()),
             (&self.bootstrap, &self.bs_note, false, bootstrap_comments, t("Plain IP addresses that look up the names of encrypted upstreams (like dns.quad9.net). Empty uses AdGuard Home's defaults.").to_string()),
             (&self.private, &self.pr_note, true, true, if self.loaded.default_local_ptr_upstreams.is_empty() { t("Empty uses your system's resolvers.").to_string() } else { f("Empty uses the default: {servers}", &[("servers", &self.loaded.default_local_ptr_upstreams.join(", "))]) }),
@@ -169,6 +169,10 @@ fn build_dns(win: &Window, col: &gtk::Box, d: DnsSettings) {
     if !d.upstream_dns_file.trim().is_empty() {
         col.append(&label(&f("AdGuard Home reads its upstream servers from {file} on the server, so this list isn't used.", &[("file", &d.upstream_dns_file)]), &["warn", "caption"]));
     }
+    let g = group(None, None);
+    let w = win.clone();
+    g.add(&nav_row(t("DNS server settings"), Some(t("How blocked names are answered, rate limit, DNSSEC and client subnet")), Some("emblem-system-symbolic"), move || w.push(&crate::ui::dns_server::page(&w))));
+    col.append(&g);
     let (upstreams, up_note) = server_list(col, t("Upstream DNS servers"), &d.upstream_dns);
     let mode_group = group(None, None);
     let mode_sub = label("", &["caption", "dim-label"]);

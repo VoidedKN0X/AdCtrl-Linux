@@ -1352,7 +1352,7 @@ fn top_list(title: &str, entries: &[TopEntry], fmtv: impl Fn(&TopEntry) -> Strin
     b
 }
 
-/// "DNS on 192.168.1.2 (port 53)".
+/// "DNS on 192.168.0.2 (port 53)".
 pub fn dns_summary(s: &ServerStatus) -> String {
     let addrs: Vec<&str> = s.dns_addresses.iter().take(3).map(|a| a.as_str()).collect();
     if addrs.is_empty() {

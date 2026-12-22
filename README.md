@@ -60,7 +60,9 @@ comes back by itself).
 settings to another server** (compare, then make the other server match: lists, rules, rewrites,
 blocked services, protection switches and clients, after a confirmation), **Upstream DNS**
 (upstream, fallback, bootstrap and private reverse DNS servers, upstream mode, cache, with
-**Test upstreams** before applying), **Query log and statistics** (on/off, how long they're kept,
+**Test upstreams** before applying), **DNS server settings** (how blocked names are answered,
+how long that answer is remembered, rate limit and who it never applies to, DNSSEC, IPv6, EDNS
+Client Subnet), **Query log and statistics** (on/off, how long they're kept,
 anonymised IPs, clear and reset), **Encryption** status with the days the certificate has left,
 and **DHCP** leases and static leases when AdGuard Home's own DHCP server is on.
 
@@ -117,7 +119,7 @@ sh install.sh
 ```
 
 Open AdCtrl and enter the address you open AdGuard Home's web interface on (like
-`https://adguard.example.com` or `192.168.1.2:3000`; without `http://` AdCtrl uses HTTPS), and the
+`https://adguard.example.com` or `192.168.0.2:3000`; without `http://` AdCtrl uses HTTPS), and the
 username and password you sign in with there. AdGuard Home v0.107.37 or newer.
 
 ## Built by GitHub

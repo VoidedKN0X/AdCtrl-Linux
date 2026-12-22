@@ -277,7 +277,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             let s = stack.clone();
             steps.push((tab, Rc::new(move || s.set_visible_child_name(tab))));
         }
-        for p in ["you", "settings", "notifications", "servers", "dns", "logs", "encryption", "dhcp", "sync", "checkhost", "client:192.168.1.20"] {
+        for p in ["you", "settings", "notifications", "servers", "dns", "dnsserver", "logs", "encryption", "dhcp", "sync", "checkhost", "client:192.168.0.20"] {
             let w = win.clone();
             steps.push((p, Rc::new(move || crate::ui::you::open_named(&w, p))));
         }

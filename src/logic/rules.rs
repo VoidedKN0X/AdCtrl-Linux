@@ -374,7 +374,7 @@ mod tests {
     fn builds_rules() {
         assert_eq!(build(true, "ads.example.co.uk", RuleScope::WholeDomain, None).unwrap(), "||example.co.uk^");
         assert_eq!(build(true, "ads.example.com", RuleScope::Exact, None).unwrap(), "|ads.example.com^");
-        assert_eq!(build(false, "ads.example.com", RuleScope::HostAndSubdomains, Some("192.168.1.5")).unwrap(), "@@||ads.example.com^$important,client=192.168.1.5");
+        assert_eq!(build(false, "ads.example.com", RuleScope::HostAndSubdomains, Some("192.168.0.5")).unwrap(), "@@||ads.example.com^$important,client=192.168.0.5");
         assert_eq!(build(true, "x.com", RuleScope::HostAndSubdomains, Some("Kids tablet")).unwrap(), "||x.com^$client='Kids tablet'");
         assert_eq!(build(true, "münchen.de", RuleScope::HostAndSubdomains, None).unwrap(), "||xn--mnchen-3ya.de^");
         assert!(build(true, "a b.com", RuleScope::Exact, None).is_none());
@@ -410,7 +410,7 @@ mod tests {
         let h = hints(&["https://ads.com/x", "*.foo.com", "||bar.com", "||bar.com", "example.com##.ad"]);
         let kinds: Vec<HintKind> = h.iter().map(|x| x.kind).collect();
         assert!(kinds.contains(&HintKind::HasScheme) && kinds.contains(&HintKind::LeadingWildcard) && kinds.contains(&HintKind::MissingSeparator) && kinds.contains(&HintKind::Duplicate) && kinds.contains(&HintKind::Cosmetic));
-        assert_eq!(first_bad_upstream("9.9.9.9\ntls://dns.quad9.net\n[/lan/]192.168.1.1\nhttps://dns.quad9.net/dns-query\n[::1]:53", true, true), None);
+        assert_eq!(first_bad_upstream("9.9.9.9\ntls://dns.quad9.net\n[/lan/]192.168.0.1\nhttps://dns.quad9.net/dns-query\n[::1]:53", true, true), None);
         assert_eq!(first_bad_upstream("9.9.9.9\nftp://x", true, true), Some(2));
         assert_eq!(first_bad_upstream("[/lan/]1.1.1.1", false, true), Some(1));
         let d = diff(&v(&["a", "b", "c"]), &v(&["a", "c", "d"]));

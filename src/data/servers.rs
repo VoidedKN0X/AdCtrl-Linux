@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 pub struct Server {
     pub id: String,
     pub name: String,
-    /// Base address without a path: https://adguard.example.com or http://192.168.1.2:3000.
+    /// Base address without a path: https://adguard.example.com or http://192.168.0.2:3000.
     pub url: String,
     pub username: String,
     /// SHA-256 fingerprint of the pinned self-signed certificate; empty when trusted normally.

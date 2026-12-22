@@ -3,6 +3,7 @@
 //! copying settings between servers, the attention list and the repositories' API calls.
 
 pub mod attention;
+pub mod dns_server;
 pub mod known_lists;
 pub mod ops;
 pub mod psl;

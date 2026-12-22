@@ -23,6 +23,7 @@ pub fn open_named(w: &Window, name: &str) {
         "notifications" => w.push(&crate::ui::settings::notifications(w)),
         "servers" => w.push(&crate::ui::server_pages::servers(w)),
         "dns" => w.push(&crate::ui::dns::dns_page(w)),
+        "dnsserver" => w.push(&crate::ui::dns_server::page(w)),
         "logs" => w.push(&crate::ui::dns::logs_page(w)),
         "encryption" => w.push(&crate::ui::server_pages::encryption(w)),
         "dhcp" => w.push(&crate::ui::server_pages::dhcp(w)),
@@ -86,6 +87,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let g = group(None, None);
         let w = win.clone();
         g.add(&nav_row(t("Upstream DNS"), Some(t("Upstream, fallback, bootstrap and private reverse DNS servers, mode and cache")), Some("network-transmit-receive-symbolic"), move || w.push(&crate::ui::dns::dns_page(&w))));
+        let w = win.clone();
+        g.add(&nav_row(t("DNS server settings"), Some(t("How blocked names are answered, rate limit, DNSSEC and client subnet")), Some("emblem-system-symbolic"), move || w.push(&crate::ui::dns_server::page(&w))));
         let w = win.clone();
         g.add(&nav_row(t("Query log and statistics"), Some(t("How long they're kept, and clearing them")), Some("document-open-recent-symbolic"), move || w.push(&crate::ui::dns::logs_page(&w))));
         let w = win.clone();

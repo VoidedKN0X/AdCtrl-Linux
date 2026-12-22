@@ -5,6 +5,7 @@ pub mod frametest;
 pub mod clients;
 pub mod egg;
 pub mod dns;
+pub mod dns_server;
 pub mod filters;
 pub mod fmt;
 pub mod home;
