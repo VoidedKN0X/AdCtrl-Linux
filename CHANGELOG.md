@@ -4,6 +4,10 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-22)
+
+Tapping the tab you are already on scrolls its list back to the top.
+
 ## v1.0.10 (2026-12-16)
 
 The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks, and Forgot PIN asks for the phone's password first. PINs of 10 to 12 digits fit on the lock screen.
