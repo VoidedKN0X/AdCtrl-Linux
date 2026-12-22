@@ -221,3 +221,5 @@ scrolledwindow.section-tabs > viewport > box { margin: 0 12px; }
    rounded bottom corners (OverviewScreen.kt's frost); solid without blur. */
 headerbar.ctrl-tabhead.frost { background: color-mix(in srgb, var(--window-bg-color) 55%, transparent); border-radius: 0 0 28px 28px; }
 .frost-frame.solid > headerbar.ctrl-tabhead.frost { background: var(--window-bg-color); }
+/* Messages above the floating tab bar. */
+toastoverlay.above-bar > toast { margin-bottom: 76px; }

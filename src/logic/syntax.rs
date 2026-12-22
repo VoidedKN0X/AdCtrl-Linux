@@ -292,3 +292,98 @@ pub fn first_bad_upstream(text: &str, domains: bool, comments: bool) -> Option<u
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_kinds() {
+        assert_eq!(kind("   "), LineKind::Blank);
+        assert_eq!(kind("# note"), LineKind::Comment);
+        assert_eq!(kind("! note"), LineKind::Comment);
+        assert_eq!(kind("@@||example.org^"), LineKind::Allow);
+        assert_eq!(kind("/ads[0-9]+/"), LineKind::Regex);
+        assert_eq!(kind("/ads[0-9]+/$important"), LineKind::Regex);
+        assert_eq!(kind("0.0.0.0 ads.example.org"), LineKind::Hosts);
+        assert_eq!(kind("::1 localhost"), LineKind::Hosts);
+        // An address alone is no hosts line, and 1234.1.1.1 is no address.
+        assert_eq!(kind("0.0.0.0"), LineKind::Block);
+        assert_eq!(kind("1234.1.1.1 example.org"), LineKind::Block);
+        assert_eq!(kind("||example.org^"), LineKind::Block);
+    }
+
+    fn one(line: &str) -> Option<HintKind> {
+        hints(&[line]).first().map(|h| h.kind)
+    }
+
+    #[test]
+    fn mistake_hints() {
+        assert_eq!(one("||example.org^"), None);
+        assert_eq!(one("@@||example.org^$important"), None);
+        assert_eq!(one("0.0.0.0 ads.example.org"), None);
+        assert_eq!(one("/regex with spaces/"), None);
+        assert_eq!(one("https://example.org"), Some(HintKind::HasScheme));
+        assert_eq!(one("||example.org/path^"), Some(HintKind::HasPath));
+        assert_eq!(one("*.example.org"), Some(HintKind::LeadingWildcard));
+        assert_eq!(one("||example.org"), Some(HintKind::MissingSeparator));
+        assert_eq!(one("||example.org*"), None);
+        assert_eq!(one("example.org##.banner"), Some(HintKind::Cosmetic));
+        assert_eq!(one("@@"), Some(HintKind::Empty));
+        assert_eq!(one("exam ple.org"), Some(HintKind::Spaces));
+        // Only options: a rule for every name, not an empty one.
+        assert_eq!(one("$client=192.0.2.1"), None);
+    }
+
+    #[test]
+    fn duplicates_point_at_the_first_line() {
+        let h = hints(&["||a.example^", "# c", "", "  ||a.example^  ", "||b.example^"]);
+        assert_eq!(h.len(), 1);
+        assert_eq!((h[0].line, h[0].kind, h[0].text.as_str()), (4, HintKind::Duplicate, "1"));
+        // Comments and blank lines are never duplicates.
+        assert!(hints(&["# same", "# same", "", ""]).is_empty());
+    }
+
+    #[test]
+    fn suggestions() {
+        let fix = |line: &str| hints(&[line]).first().and_then(suggestion);
+        assert_eq!(fix("https://example.org/ads?x=1").as_deref(), Some("||example.org^"));
+        assert_eq!(fix("*.example.org").as_deref(), Some("||example.org^"));
+        assert_eq!(fix("||example.org/path^").as_deref(), Some("||example.org^"));
+        assert_eq!(fix("||example.org").as_deref(), Some("||example.org^"));
+        assert_eq!(fix("exam ple.org"), None);
+        assert_eq!(fix("https:///"), None);
+    }
+
+    #[test]
+    fn diffs() {
+        let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let d = diff(&v(&["a", "b", "c"]), &v(&["a", "c", "d"]));
+        let got: Vec<(bool, &str)> = d.iter().map(|l| (l.added, l.text.as_str())).collect();
+        assert_eq!(got, vec![(false, "b"), (true, "d")]);
+        assert!(diff(&v(&["a"]), &v(&["a"])).is_empty());
+        assert_eq!(diff(&v(&[]), &v(&["x"])).len(), 1);
+    }
+
+    #[test]
+    fn rule_text_as_stored() {
+        assert_eq!(rule_lines("a\r\nb\n\n  \n"), vec!["a", "b"]);
+        assert_eq!(rule_lines("a\n\nb"), vec!["a", "", "b"]);
+        assert!(rule_lines("\n\n").is_empty());
+    }
+
+    #[test]
+    fn upstream_lines_checked() {
+        let ok = |t: &str| first_bad_upstream(t, true, true);
+        assert_eq!(ok("9.9.9.9\ntls://dns.example\nhttps://dns.example/dns-query\n[2001:db8::1]:53\nquic://dns.example:853"), None);
+        assert_eq!(ok("# comment\n[/lan/home.arpa/]192.0.2.1\n[/internal/]#"), None);
+        assert_eq!(ok("9.9.9.9\nftp://dns.example"), Some(2));
+        assert_eq!(ok("9.9.9.9 1.1.1.1"), Some(1));
+        assert_eq!(ok("[2001:db8::1"), Some(1));
+        assert_eq!(ok("[2001:db8::1]:port"), Some(1));
+        assert_eq!(ok("[//]192.0.2.1"), Some(1));
+        // Per-domain lines only where the server takes them (not for bootstrap or fallback lists).
+        assert_eq!(first_bad_upstream("[/lan/]192.0.2.1", false, true), Some(1));
+        assert_eq!(upstream_entries(&["  9.9.9.9 ".into(), "# x".into(), "".into()]), vec!["9.9.9.9"]);
+    }
+}

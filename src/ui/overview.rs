@@ -503,10 +503,38 @@ fn keep_drawing(da: &gtk::DrawingArea) {
     }
 }
 
+/// How long the dots breathe each time, and how long they then rest. Every frame of the pulse makes
+/// the whole window be put together again (a quarter of a processor core for as long as it runs), so
+/// it is a short sign of life when the Overview appears, not something that runs all day.
+const PULSE_US: i64 = 5_000_000;
+const PULSE_REST_US: i64 = 300_000_000;
+
+thread_local! {
+    /// When the current (or last) burst of pulsing began (monotonic µs; 0: never).
+    static PULSE_BEGAN: Cell<i64> = const { Cell::new(0) };
+}
+
+/// The dots are breathing right now (else they are drawn still).
+fn pulsing_now() -> bool {
+    PULSING.with(|p| p.borrow().1.is_some())
+}
+
+/// The dots breathe again now (the app came back to the front).
+fn pulse_again() {
+    PULSE_BEGAN.with(|b| b.set(0));
+    start_pulsing();
+}
+
 fn start_pulsing() {
     if PULSING.with(|p| p.borrow().1.is_some()) {
         return;
     }
+    let now = glib::monotonic_time();
+    let began = PULSE_BEGAN.with(|b| b.get());
+    if began != 0 && now - began < PULSE_REST_US {
+        return;
+    }
+    PULSE_BEGAN.with(|b| b.set(now));
     let id = glib::timeout_add_local(std::time::Duration::from_millis(83), || {
         let areas: Vec<gtk::DrawingArea> = PULSING.with(|p| {
             let mut p = p.borrow_mut();
@@ -522,18 +550,56 @@ fn start_pulsing() {
             {
                 w.connect_is_active_notify(|w| {
                     if w.is_active() {
-                        start_pulsing();
+                        pulse_again();
                     }
                 });
             }
             return glib::ControlFlow::Break;
         }
+        PULSE_TICK.with(|t| t.set((glib::monotonic_time(), t.get().1 + 1)));
+        // The burst is over: one last picture, still.
+        let over = glib::monotonic_time() - PULSE_BEGAN.with(|b| b.get()) > PULSE_US;
+        if over {
+            PULSING.with(|p| p.borrow_mut().1 = None);
+            // They breathe again when the app comes back to the front.
+            if let Some(w) = window
+                && !WATCHED.with(|x| x.replace(true))
+            {
+                w.connect_is_active_notify(|w| {
+                    if w.is_active() {
+                        pulse_again();
+                    }
+                });
+            }
+        }
         for a in areas {
             a.queue_draw();
         }
-        glib::ControlFlow::Continue
+        if over { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
     });
     PULSING.with(|p| p.borrow_mut().1 = Some(id));
+}
+
+thread_local! {
+    /// When the dots were last redrawn, and the count of those redraws.
+    static PULSE_TICK: Cell<(i64, u64)> = const { Cell::new((0, 0)) };
+}
+
+/// When the pulsing dots were last redrawn (monotonic µs) and which redraw that was: the floating
+/// bars use it to tell a dot's frame from a real change of the page.
+pub fn last_pulse() -> (i64, u64) {
+    PULSE_TICK.with(|t| t.get())
+}
+
+/// Whether a pulsing dot is under `bar` or within its blur's reach.
+pub fn pulse_under(bar: &impl IsA<gtk::Widget>) -> bool {
+    let bar = bar.as_ref();
+    let (bw, bh) = (bar.width() as f32, bar.height() as f32);
+    PULSING.with(|p| {
+        p.borrow().0.iter().filter_map(|w| w.upgrade()).filter(|a| a.is_mapped()).any(|a| {
+            a.compute_bounds(bar).is_some_and(|r| r.x() < bw + 120.0 && r.x() + r.width() > -120.0 && r.y() < bh + 120.0 && r.y() + r.height() > -120.0)
+        })
+    })
 }
 
 /// The state chip's dot: "live" with a halo that breathes while protected, otherwise a still dot in the
@@ -547,7 +613,7 @@ fn chip_dot(p: Protection) -> gtk::DrawingArea {
         let pal = crate::theme::palette();
         let c = if on { pal.accent } else { crate::theme::Rgb(area.color().red(), area.color().green(), area.color().blue()) };
         let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
-        let halo = if on && animations_on() {
+        let halo = if on && animations_on() && pulsing_now() {
             // 0.15 to 0.45 and back, every 1.2 s each way.
             let ph = (clock_seconds(area) / 1.2) % 2.0;
             let x = if ph < 1.0 { ph } else { 2.0 - ph };
@@ -633,9 +699,52 @@ fn hero(v: &Rc<View>, stats: &Stats, range: Option<&str>, p: Protection) -> gtk:
             da.connect_map(move |_| anim.play());
         }
         let r = reveal.clone();
-        da.set_draw_func(move |area, cr, w, h| draw_tonal(area, cr, w as f64, h as f64, &points, r.get()));
-        keep_drawing(&da);
-        b.append(&da);
+        let pts2 = points.clone();
+        da.set_draw_func(move |_, cr, w, h| draw_tonal(cr, w as f64, h as f64, &pts2, r.get()));
+        // "Now": the pulsing dot is a small picture of its own over the end of the chart. Drawn as
+        // part of the chart it made the whole chart be painted again 12 times a second, which kept
+        // half a processor core busy for as long as the Overview was open.
+        let now = gtk::DrawingArea::builder().content_width(NOW_W).content_height(NOW_H).halign(gtk::Align::Start).valign(gtk::Align::Start).can_target(false).build();
+        let at = Rc::new(Cell::new((0.0f64, 0.0f64)));
+        {
+            let (at, r) = (at.clone(), reveal.clone());
+            now.set_draw_func(move |_, cr, _, _| {
+                if r.get() < 1.0 {
+                    return;
+                }
+                let (x, y) = at.get();
+                let b = crate::theme::palette().second;
+                if animations_on() && pulsing_now() {
+                    let pulse = (glib::monotonic_time() as f64 / 1e6 / 1.6).fract();
+                    b.source(cr, 0.35 * (1.0 - pulse));
+                    cr.arc(x, y, 5.0 + 9.0 * pulse, 0.0, std::f64::consts::TAU);
+                    let _ = cr.fill();
+                }
+                b.source(cr, 1.0);
+                cr.arc(x, y, 5.0, 0.0, std::f64::consts::TAU);
+                let _ = cr.fill();
+            });
+        }
+        {
+            // Placed where the chart's last point is, whenever the chart gets its size.
+            let (now, at, points) = (now.downgrade(), at.clone(), points.clone());
+            da.connect_resize(move |_, w, h| {
+                let Some(now) = now.upgrade() else { return };
+                let (x, y) = last_point(w as f64, h as f64, &points);
+                let (left, top) = ((w - NOW_W).max(0), ((y - NOW_H as f64 / 2.0).round() as i32).clamp(0, (h - NOW_H).max(0)));
+                at.set((x - left as f64, y - top as f64));
+                now.set_margin_start(left);
+                now.set_margin_top(top);
+                now.queue_draw();
+            });
+        }
+        keep_drawing(&now);
+        let over = gtk::Overlay::new();
+        over.set_child(Some(&da));
+        over.add_overlay(&now);
+        over.set_margin_top(14);
+        da.set_margin_top(0);
+        b.append(&over);
     } else {
         b.set_margin_bottom(0);
     }
@@ -653,18 +762,35 @@ fn smooth(cr: &gtk::cairo::Context, pts: &[(f64, f64)]) {
 
 /// The hero's chart (TonalChart): a smooth line from the accent into the second hue over a soft fill;
 /// a tick for every point along the bottom (taller every sixth) and a pulsing dot on the last point.
-fn draw_tonal(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64, values: &[f64], shown: f64) {
-    let pal = crate::theme::palette();
-    let (a, b) = (pal.accent, pal.second);
-    let ticks = 12.0;
-    let ch = h - ticks - 4.0;
+/// The size of the "now" dot's own picture: its ring grows to 14 px around the point.
+const NOW_W: i32 = 24;
+const NOW_H: i32 = 30;
+const TICKS: f64 = 12.0;
+
+/// Where the chart's points are in a chart of `w` by `h`.
+fn chart_points(w: f64, h: f64, values: &[f64]) -> Vec<(f64, f64)> {
+    let ch = h - TICKS - 4.0;
     let max = values.iter().cloned().fold(f64::MIN, f64::max);
     let max = if max > 0.0 { max } else { 1.0 };
     let min = values.iter().cloned().fold(f64::MAX, f64::min).min(max);
     let span = if max - min > 0.0 { max - min } else { 1.0 };
     let pad = 6.0;
     let step = w / (values.len() - 1) as f64;
-    let pts: Vec<(f64, f64)> = values.iter().enumerate().map(|(i, v)| (i as f64 * step, pad + (ch - pad * 2.0) * (1.0 - (v - min) / span))).collect();
+    values.iter().enumerate().map(|(i, v)| (i as f64 * step, pad + (ch - pad * 2.0) * (1.0 - (v - min) / span))).collect()
+}
+
+/// The centre of the "now" dot: the last point, kept 5 px inside the chart's right edge.
+fn last_point(w: f64, h: f64, values: &[f64]) -> (f64, f64) {
+    let last = chart_points(w, h, values).pop().unwrap_or((w, h / 2.0));
+    (last.0.min(w - 5.0), last.1)
+}
+
+fn draw_tonal(cr: &gtk::cairo::Context, w: f64, h: f64, values: &[f64], shown: f64) {
+    let pal = crate::theme::palette();
+    let (a, b) = (pal.accent, pal.second);
+    let ticks = TICKS;
+    let ch = h - ticks - 4.0;
+    let pts = chart_points(w, h, values);
     let _ = cr.save();
     cr.rectangle(0.0, 0.0, w * shown + 8.0, h);
     cr.clip();
@@ -700,20 +826,6 @@ fn draw_tonal(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64,
         cr.line_to(x, y0 + if tall { ticks } else { ticks * 0.55 });
     }
     let _ = cr.stroke();
-    // "Now": a dot in the second hue with a ring that grows and fades every 1.6 s.
-    if shown >= 1.0 {
-        let last = pts[pts.len() - 1];
-        let x = last.0.min(w - 5.0);
-        if animations_on() {
-            let pulse = (clock_seconds(area) / 1.6).fract();
-            b.source(cr, 0.35 * (1.0 - pulse));
-            cr.arc(x, last.1, 5.0 + 9.0 * pulse, 0.0, std::f64::consts::TAU);
-            let _ = cr.fill();
-        }
-        b.source(cr, 1.0);
-        cr.arc(x, last.1, 5.0, 0.0, std::f64::consts::TAU);
-        let _ = cr.fill();
-    }
 }
 
 // ---------- Protection ----------

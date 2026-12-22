@@ -126,15 +126,28 @@ impl Window {
     pub fn pop(&self) {
         self.0.nav.pop();
     }
+    /// Messages sit above the floating tab bar while the tabs show, not on it.
+    fn lift_toasts(&self) {
+        if self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home") {
+            self.0.toasts.add_css_class("above-bar");
+        } else {
+            self.0.toasts.remove_css_class("above-bar");
+        }
+    }
     pub fn toast(&self, t: &str) {
-        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(t));
+        // A long text wraps instead of being cut off at the edge of the message.
+        let toast = adw::Toast::new("");
+        let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(34).justify(gtk::Justification::Center).build();
+        toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
+        self.lift_toasts();
         self.0.toasts.add_toast(toast);
     }
     /// A toast with an action (Undo), shown longer.
     pub fn toast_action(&self, t: &str, label: &str, on: impl Fn() + 'static) {
         let toast = adw::Toast::builder().title(gtk::glib::markup_escape_text(t)).button_label(label).timeout(8).build();
         toast.connect_button_clicked(move |_| on());
+        self.lift_toasts();
         self.0.toasts.add_toast(toast);
     }
     pub fn hooks(&self) -> std::cell::RefMut<'_, Hooks> {

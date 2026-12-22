@@ -128,6 +128,23 @@ fn frosted_header(tv: &adw::ToolbarView, hb: &adw::HeaderBar, content: &gtk::Wid
         Some(gtk::gdk::Rectangle::new(0, -28, f.width(), f.height() + 28))
     });
     let bar = crate::ui::blurbar::BlurBar::new(&frame, content, 28.0, true);
+    // The pulsing "live" dot on the Overview changes the page 12 times a second, away from the bars.
+    // Blurring the strip under a bar again for each of those frames kept half a processor core busy
+    // for as long as the Overview was open. A change that comes right after a dot's frame is the
+    // dot's: the bar keeps its strip (blurbar's set_elsewhere), unless the dot is under the bar,
+    // then it is blurred again twice a second. Every other change is blurred again at once.
+    {
+        let (bw, seen) = (bar.downgrade(), std::rc::Rc::new(std::cell::Cell::new(0u64)));
+        bar.set_elsewhere(move || {
+            let (at, frame) = crate::ui::overview::last_pulse();
+            if frame == seen.get() || gtk::glib::monotonic_time() - at > 50_000 {
+                return false;
+            }
+            seen.set(frame);
+            let Some(b) = bw.upgrade() else { return false };
+            !(frame % 6 == 0 && crate::ui::overview::pulse_under(&b))
+        });
+    }
     let list = std::rc::Rc::new(std::cell::RefCell::new(None::<gtk::ScrolledWindow>));
     let root = content.downgrade();
     bar.set_tracker(move || {
@@ -191,6 +208,23 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     overlay.set_child(Some(&stack));
     // The bar floats over the page with the page blurred behind it (blurbar.rs), like Android's Haze.
     let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
+    // The pulsing "live" dot on the Overview changes the page 12 times a second, away from the bars.
+    // Blurring the strip under a bar again for each of those frames kept half a processor core busy
+    // for as long as the Overview was open. A change that comes right after a dot's frame is the
+    // dot's: the bar keeps its strip (blurbar's set_elsewhere), unless the dot is under the bar,
+    // then it is blurred again twice a second. Every other change is blurred again at once.
+    {
+        let (bw, seen) = (bar_blur.downgrade(), std::rc::Rc::new(std::cell::Cell::new(0u64)));
+        bar_blur.set_elsewhere(move || {
+            let (at, frame) = crate::ui::overview::last_pulse();
+            if frame == seen.get() || gtk::glib::monotonic_time() - at > 50_000 {
+                return false;
+            }
+            seen.set(frame);
+            let Some(b) = bw.upgrade() else { return false };
+            !(frame % 6 == 0 && crate::ui::overview::pulse_under(&b))
+        });
+    }
     bar_blur.set_valign(gtk::Align::End);
     // On the Overview (two blurred bars over one list) the tab bar follows the list with the blur it
     // has, like the header, and blurs again when it stops; the other tabs blur every frame (v4).
