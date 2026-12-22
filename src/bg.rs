@@ -397,7 +397,7 @@ fn sync_push() {
                     let _ = tx.send(Err(resp.status().to_string())).await;
                 }
                 Err(e) => {
-                    let _ = tx.send(Err(if e.is_connect() || e.is_timeout() { "unreachable".into() } else { e.without_url().to_string() })).await;
+                    let _ = tx.send(Err(crate::plain::error(&e))).await;
                 }
             }
             tokio::time::sleep(Duration::from_secs(wait)).await;

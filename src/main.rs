@@ -38,6 +38,7 @@ macro_rules! unhook {
     }};
 }
 
+mod plain;
 mod api;
 mod bg;
 mod ntfyctrl;
