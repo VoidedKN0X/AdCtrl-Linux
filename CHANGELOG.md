@@ -4,6 +4,10 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-22)
+
+Messages about a failed connection or a file that cannot be read or written no longer show the system's own text such as "Connection refused (os error 111)": they say what happened in plain words, in English, Dutch, French and German.
+
 ## v1.0.12 (2026-12-22)
 
 Tapping the tab you are already on scrolls its list back to the top.
