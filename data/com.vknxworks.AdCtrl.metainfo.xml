@@ -60,9 +60,15 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.11" date="2026-12-22">
+      <description>
+        <p>Battery: with the Overview open, AdCtrl used about half a processor core all the time for its small pulsing dots. They now pulse for a few seconds when the Overview appears and then rest; the Overview is quiet otherwise. Messages now sit above the tab bar and show their whole text.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.11</url>
+    </release>
     <release version="1.0.10" date="2026-12-16">
       <description>
-        <p>The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks, and Forgot PIN asks for the phone's password first. PINs of 10 to 12 digits fit on the lock screen.</p>
+        <p>The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed and the app locks when the phone's screen locks. PINs of 10 to 12 digits fit on the lock screen.</p>
       </description>
       <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.10</url>
     </release>
