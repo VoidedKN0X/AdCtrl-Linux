@@ -5,20 +5,50 @@
   <project_license>GPL-3.0-only</project_license>
   <name>AdCtrl</name>
   <summary>Control your AdGuard Home DNS server</summary>
+  <summary xml:lang="nl">Beheer je AdGuard Home-DNS-server</summary>
+  <summary xml:lang="fr">Contrôlez votre serveur DNS AdGuard Home</summary>
+  <summary xml:lang="de">Steuere deinen AdGuard-Home-DNS-Server</summary>
   <developer id="com.vknxworks">
     <name>VKNXWorks</name>
   </developer>
   <description>
     <p>AdCtrl controls your AdGuard Home DNS server from your phone. It is the Linux version of the AdCtrl app for Android, with its Ctrl Tonal look.</p>
+    <p xml:lang="nl">AdCtrl beheert je AdGuard Home-DNS-server vanaf je telefoon. Het is de Linux-versie van de AdCtrl-app voor Android, met dezelfde Ctrl Tonal-look.</p>
+    <p xml:lang="fr">AdCtrl contrôle votre serveur DNS AdGuard Home depuis votre téléphone. C'est la version Linux de l'app AdCtrl pour Android, avec son style Ctrl Tonal.</p>
+    <p xml:lang="de">AdCtrl steuert deinen AdGuard-Home-DNS-Server vom Telefon aus. Es ist die Linux-Version der AdCtrl-App für Android, mit ihrem Ctrl-Tonal-Aussehen.</p>
     <p>Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <p xml:lang="nl">Rechtstreeks in Rust geschreven met GTK 4 en libadwaita, voor postmarketOS en andere Linux-telefoons met Phosh: geen Android-runtime, geen emulatie, geen webweergave.</p>
+    <p xml:lang="fr">Écrit nativement en Rust avec GTK 4 et libadwaita pour postmarketOS et les autres téléphones Linux avec Phosh : ni environnement Android, ni émulation, ni vue web.</p>
+    <p xml:lang="de">Nativ in Rust mit GTK 4 und libadwaita geschrieben, für postmarketOS und andere Linux-Telefone mit Phosh: keine Android-Laufzeit, keine Emulation, keine Webansicht.</p>
     <ul>
       <li>Overview with the share of blocked queries and live statistics</li>
+      <li xml:lang="nl">Overzicht met het aandeel geblokkeerde verzoeken en live statistieken</li>
+      <li xml:lang="fr">Vue d'ensemble avec la part de requêtes bloquées et des statistiques en direct</li>
+      <li xml:lang="de">Übersicht mit dem Anteil blockierter Anfragen und Live-Statistik</li>
       <li>Live query log with search and filters, and block or allow a domain in one tap, also for one client only</li>
+      <li xml:lang="nl">Live querylog met zoeken en filters; sta een domein toe of blokkeer het met één tik, ook voor één client</li>
+      <li xml:lang="fr">Journal des requêtes en direct avec recherche et filtres ; bloquez ou autorisez un domaine d'un geste, aussi pour un seul client</li>
+      <li xml:lang="de">Live-Abfrageprotokoll mit Suche und Filtern; eine Domain mit einem Tippen sperren oder erlauben, auch nur für einen Client</li>
       <li>Blocklists, allowlists, custom rules and filter updates</li>
+      <li xml:lang="nl">Blokkeerlijsten, toegestane lijsten, eigen regels en filterupdates</li>
+      <li xml:lang="fr">Listes de blocage, listes d'autorisation, règles personnalisées et mises à jour des filtres</li>
+      <li xml:lang="de">Sperrlisten, Positivlisten, eigene Regeln und Filter-Updates</li>
       <li>Every client, with its own settings</li>
+      <li xml:lang="nl">Elke client, met eigen instellingen</li>
+      <li xml:lang="fr">Chaque client, avec ses propres réglages</li>
+      <li xml:lang="de">Jeder Client mit eigenen Einstellungen</li>
       <li>DNS settings, upstream tests, rewrites and the server's own settings</li>
+      <li xml:lang="nl">DNS-instellingen, upstreamtests, herschrijvingen en de instellingen van de server zelf</li>
+      <li xml:lang="fr">Réglages DNS, tests des serveurs amont, réécritures et réglages du serveur</li>
+      <li xml:lang="de">DNS-Einstellungen, Upstream-Tests, Umschreibungen und die Einstellungen des Servers</li>
       <li>Background checks and instant push through ntfy</li>
+      <li xml:lang="nl">Controles op de achtergrond en directe meldingen via ntfy</li>
+      <li xml:lang="fr">Vérifications en arrière-plan et notifications instantanées via ntfy</li>
+      <li xml:lang="de">Prüfungen im Hintergrund und sofortige Benachrichtigungen über ntfy</li>
       <li>Several servers, read-only mode, app lock and settings backup</li>
+      <li xml:lang="nl">Meerdere servers, alleen-lezenmodus, app-vergrendeling en back-up van de instellingen</li>
+      <li xml:lang="fr">Plusieurs serveurs, mode lecture seule, verrouillage de l'app et sauvegarde des réglages</li>
+      <li xml:lang="de">Mehrere Server, Nur-Lesen-Modus, App-Sperre und Sicherung der Einstellungen</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.AdCtrl.desktop</launchable>

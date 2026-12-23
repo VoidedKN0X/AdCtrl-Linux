@@ -3,6 +3,9 @@ Type=Application
 Name=AdCtrl
 GenericName=AdGuard Home
 Comment=Control your AdGuard Home DNS server
+Comment[nl]=Beheer je AdGuard Home-DNS-server
+Comment[fr]=Contrôlez votre serveur DNS AdGuard Home
+Comment[de]=Steuere deinen AdGuard-Home-DNS-Server
 Exec=adctrl
 Icon=com.vknxworks.AdCtrl
 Terminal=false
@@ -14,16 +17,28 @@ Actions=pause;queries;search;blocked;
 
 [Desktop Action pause]
 Name=Pause protection
+Name[nl]=Bescherming pauzeren
+Name[fr]=Suspendre la protection
+Name[de]=Schutz pausieren
 Exec=adctrl --shortcut pause
 
 [Desktop Action queries]
 Name=Query log
+Name[nl]=Querylog
+Name[fr]=Journal des requêtes
+Name[de]=Abfrageprotokoll
 Exec=adctrl --shortcut queries
 
 [Desktop Action search]
 Name=Search the query log
+Name[nl]=Zoeken in de querylog
+Name[fr]=Rechercher dans le journal
+Name[de]=Abfrageprotokoll durchsuchen
 Exec=adctrl --shortcut search
 
 [Desktop Action blocked]
 Name=Blocked queries
+Name[nl]=Geblokkeerde verzoeken
+Name[fr]=Requêtes bloquées
+Name[de]=Blockierte Anfragen
 Exec=adctrl --shortcut blocked
