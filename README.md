@@ -78,7 +78,8 @@ running on the phone itself) after a warning, trust-on-first-use pinning of self
 read-only mode, passwords in the keyring, the **app lock** with its own PIN (600,000 rounds of
 PBKDF2; your server passwords are sealed with it while AdCtrl is locked), fingerprint unlock
 through fprintd, a wait after wrong PINs that survives restarts, "lock again" after 0 to 60 minutes
-away or only at restart, **Confirm changes** before anything changes on a server, and "Forgot PIN?".
+away or only at restart, **Confirm changes** before anything changes on a server, and "Forgot PIN?",
+which asks for the phone's own password and erases everything AdCtrl keeps here, the lock last.
 
 **Everything else**: export and import of AdCtrl's settings and server list (the Android app's file
 format; passwords and certificates are never in the file), the app shortcuts as launcher actions
@@ -153,7 +154,7 @@ while background checks or timed jobs need it, unless you turn off **Run in the 
 countdown is a regular notification), the
 wallpaper's full Material You scheme (Phosh offers one accent colour, so "Colour from wallpaper"
 works the tones out from it, as Android does for its own colour), hiding notification text on the lock screen (that's Phosh's
-own setting), confirming "Forgot PIN?" with the phone's screen lock (no such prompt for apps), and
+own setting), confirming "Forgot PIN?" with the phone's screen lock (its password instead), and
 the Android Keystore/StrongBox (passwords and keys live in the keyring, gnome-keyring, instead). On
 Android the ntfy app receives pushes; here AdCtrl subscribes to the ntfy server itself, so it does
 connect to the ntfy server you enter.

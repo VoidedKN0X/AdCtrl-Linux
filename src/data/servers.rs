@@ -368,11 +368,3 @@ pub async fn apply_sealing(seal: bool) {
         }
     }
 }
-
-/// "Forgot PIN?": every password in the keyring goes.
-pub async fn delete_all_passwords() {
-    if let Some(kr) = keyring().await {
-        let _ = kr.delete(&HashMap::from([("application", crate::app_id()), ("kind", "password")])).await;
-    }
-    forget_secrets();
-}

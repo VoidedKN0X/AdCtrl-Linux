@@ -265,12 +265,20 @@ pub fn lock_screen(win: &Window) {
 /// "Forgot PIN?": removes every server and password and the statistics kept on the phone.
 fn forgot(win: &Window) {
     let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts your saved passwords. AdCtrl will remove every server with its password, and the statistics kept on this phone. Nothing changes on your AdGuard Home servers."), t("Continue"), true, move || {
+    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, AdCtrl erases:\n\n• every server with its password\n• the statistics kept on this phone\n• notification settings and the push address\n• AdCtrl's other settings\n\nNothing changes on your AdGuard Home servers. AdCtrl can't end a device's pause that is still running any more: end it in AdGuard Home. AdCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
         let w2 = w.clone();
-        confirm(w.widget(), t("Delete and reset?"), t("This can't be undone."), t("Delete and reset"), true, move || {
-            // Everything is deleted at the next start, which is now (reset.rs).
-            crate::data::reset::start();
-            w2.toast(t("Something went wrong"));
+        confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. AdCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
+            let w3 = w2.clone();
+            rt::spawn_local(async move {
+                // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+                if !crate::data::guard::phone_password().await {
+                    w3.toast(t("Couldn't confirm it's you"));
+                    return;
+                }
+                // Everything is deleted at the next start, which is now (reset.rs).
+                crate::data::reset::start();
+                w3.toast(t("Something went wrong"));
+            });
         });
     });
 }
@@ -375,7 +383,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
 }
 
 pub fn enable(win: &Window) {
-    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, the only way back in is to add your servers again.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move { rt::run(lock::set_up(pin)).await })));
+    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in AdCtrl.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move { rt::run(lock::set_up(pin)).await })));
 }
 
 pub fn change(win: &Window) {

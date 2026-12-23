@@ -166,6 +166,14 @@ pub fn withdraw_server(id: &str) {
     }
 }
 
+/// Takes back every notification ("Forgot PIN?").
+pub fn withdraw_all() {
+    withdraw("live-pause");
+    for s in crate::data::servers::all() {
+        withdraw_server(&s.id);
+    }
+}
+
 /// "30 minutes", "2 hours".
 pub fn duration_label(minutes: i64) -> String {
     if minutes % 60 == 0 {

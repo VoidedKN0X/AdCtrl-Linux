@@ -188,9 +188,3 @@ pub async fn clear_pause_secret(id: &str) {
         let _ = kr.delete(&secret_attrs(id)).await;
     }
 }
-
-pub async fn clear_all_pause_secrets() {
-    if let Ok(kr) = crate::data::keyring().await {
-        let _ = kr.delete(&HashMap::from([("application", crate::app_id()), ("kind", "pause-end")])).await;
-    }
-}
