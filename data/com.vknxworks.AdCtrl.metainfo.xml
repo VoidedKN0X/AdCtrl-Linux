@@ -60,6 +60,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.15" date="2026-12-23">
+      <description>
+        <p>"Forgot PIN?" now asks twice, deletes the passwords, servers and statistics on this phone first and takes the lock off last. If the app is stopped halfway, the reset is finished at the next start, before anything is shown. The page to add your AdGuard Home no longer runs off the screen with large text.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.15</url>
+    </release>
     <release version="1.0.14" date="2026-12-22">
       <description>
         <p>DNS server settings under You: how blocked names are answered and for how long, the rate limit and who is never limited, DNSSEC, no IPv6 answers, EDNS client subnet and the wait for an upstream server. Only what you changed is sent, after a question, because AdGuard Home restarts its DNS server.</p>
