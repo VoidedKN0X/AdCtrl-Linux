@@ -4,6 +4,10 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-23)
+
+The app lock's settings now say correctly that your phone checks the fingerprint.
+
 ## v1.0.15 (2026-12-23)
 
 "Forgot PIN?" now asks twice, deletes the passwords, servers and statistics on this phone first and takes the lock off last. If the app is stopped halfway, the reset is finished at the next start, before anything is shown. The page to add your AdGuard Home no longer runs off the screen with large text.
