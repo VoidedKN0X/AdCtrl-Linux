@@ -56,7 +56,7 @@ fn build(win: &Window, col: &gtk::Box) {
         let p = prefs::update(|p| p.reduce_transparency = on);
         crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
-    g.add(&switch_row(t("Live countdown"), Some(t("While protection is paused, count down in the status bar and on the lock screen")), Some("alarm-symbolic"), p.live_countdown, |on| {
+    g.add(&switch_row(t("Live countdown"), Some(t("While protection is paused, count down in a notification")), Some("alarm-symbolic"), p.live_countdown, |on| {
         prefs::update(|p| p.live_countdown = on);
         if !on {
             crate::bg::live_countdown(None, 0);
@@ -81,7 +81,7 @@ fn build(win: &Window, col: &gtk::Box) {
     if p.app_lock {
         let w = win.clone();
         g.add(&nav_row(t("Change app PIN"), Some(&f("At least {n} digits, separate from your phone's PIN", &[("n", &lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || crate::ui::lock::change(&w)));
-        let fp = switch_row(t("Unlock with fingerprint"), Some(t("Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), p.app_lock_fingerprint, {
+        let fp = switch_row(t("Unlock with fingerprint"), Some(t("Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), p.app_lock_fingerprint, {
             let w = win.clone();
             move |on| {
                 let w2 = w.clone();

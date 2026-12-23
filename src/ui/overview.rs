@@ -1035,7 +1035,7 @@ fn scheduled_pause_group(v: &Rc<View>, server: &crate::data::servers::Server) ->
 fn schedule_dialog(v: &Rc<View>, server: &crate::data::servers::Server) {
     let s = crate::data::state::scheduled_for(&server.id);
     let b = vbox(12);
-    b.append(&label(t("AdGuard Home can't do this by itself, so your phone sends the pause at that time. It needs a connection to the server then, and Android may run it a few minutes late while the phone sleeps; the pause still ends at the planned time. AdGuard Home switches protection back on by itself."), &["dim-label"]));
+    b.append(&label(t("AdGuard Home can't do this by itself, so your phone sends the pause at that time. It needs a connection to the server then, and it may run late when the phone was asleep; the pause still ends at the planned time. AdGuard Home switches protection back on by itself."), &["dim-label"]));
     let time = gtk::Entry::builder().placeholder_text(t("Time (24-hour, like 21:00)")).text(s.as_ref().map(|s| format!("{:02}:{:02}", s.minute_of_day / 60, s.minute_of_day % 60)).unwrap_or_else(|| "21:00".into())).max_length(5).input_purpose(gtk::InputPurpose::Digits).build();
     b.append(&label(t("Time (24-hour, like 21:00)"), &["caption", "dim-label"]));
     b.append(&time);
