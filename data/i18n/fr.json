@@ -1,4 +1,5 @@
 {
+"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "SANS GOOGLE · SANS TÉLÉMÉTRIE · ARM64",
 "\"Recently\" means the client's newest 500 queries in the query log. They're only read while this page is open and never stored on the phone.": "« Récemment » désigne les 500 requêtes les plus récentes du client dans le journal des requêtes. Elles ne sont lues que pendant que cette page est ouverte et ne sont jamais conservées sur le téléphone.",
 "\"{id}\" isn't an IP, CIDR, MAC address or ClientID.": "« {id} » n’est ni une adresse IP, CIDR ou MAC, ni un ClientID.",
 "$important makes this allow rule win over every blocklist, blocked service, safe browsing and parental control. Devices may keep the old answer until it expires.": "$important fait l’emporter cette règle d’autorisation sur toutes les listes de blocage, services bloqués, la navigation sécurisée et le contrôle parental. Les appareils peuvent garder l’ancienne réponse jusqu’à son expiration.",
@@ -169,7 +170,7 @@
 "Chain is trusted": "La chaîne est reconnue",
 "Chain isn't trusted (normal for a self-signed certificate)": "La chaîne n’est pas reconnue (normal pour un certificat auto-signé)",
 "Change address or sign-in": "Modifier l’adresse ou la connexion",
-"Change app PIN": "Modifier le code PIN de l’appli",
+"Change app PIN": "Modifier le code PIN",
 "Change list": "Modifier la liste",
 "Change name, addresses and tags": "Modifier le nom, les adresses et les tags",
 "Change pause": "Modifier la pause",
@@ -190,7 +191,7 @@
 "Checking your servers…": "Vérification de vos serveurs…",
 "Checking…": "Vérification…",
 "Checks by AdGuard Home": "Vérifications par AdGuard Home",
-"Choose an app PIN": "Choisir un code PIN d’appli",
+"Choose an app PIN": "Choisir un code PIN",
 "Clear": "Effacer",
 "Clear DNS cache": "Vider le cache DNS",
 "Clear cache": "Vider le cache",
@@ -863,5 +864,12 @@
 "Give an address of your own": "Indiquer une adresse au choix",
 "Instead of the client's network": "Au lieu du réseau du client",
 "Wait for an upstream server (seconds)": "Attente d'un serveur amont (secondes)",
-"AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does.": "AdGuard Home sur {server} redémarre son serveur DNS avec ces réglages. Le DNS peut s'interrompre un instant."
+"AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does.": "AdGuard Home sur {server} redémarre son serveur DNS avec ces réglages. Le DNS peut s'interrompre un instant.",
+"Delete and reset?": "Supprimer et réinitialiser ?",
+"This can't be undone.": "Cette action est irréversible.",
+"Delete and reset": "Supprimer et réinitialiser",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Tout n'a pas pu être supprimé : le verrouillage reste actif. Réessayez.",
+"Something went wrong": "Une erreur est survenue",
+"Add": "Ajouter",
+"Touch the fingerprint sensor": "Touchez le capteur d'empreintes"
 }

@@ -66,6 +66,8 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.set_valign(gtk::Align::Center);
     root.set_halign(gtk::Align::Center);
     root.set_margin_top(24);
+    root.set_margin_start(20);
+    root.set_margin_end(20);
     root.set_margin_bottom(24);
     let badge = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     badge.add_css_class("lock-badge");
@@ -77,7 +79,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.append(&badge);
     let brand = gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["brand"]).build();
     root.append(&brand);
-    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).build();
+    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).justify(gtk::Justification::Center).build();
     root.append(&tl);
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(32).css_classes(["dim-label"]).build();
     root.append(&message);
@@ -205,7 +207,10 @@ pub fn lock_screen(win: &Window) {
             let (p2, done) = (p.clone(), done.clone());
             rt::spawn_local(async move {
                 match rt::run(lock::unlock_with_pin(pin)).await {
-                    PinResult::Ok => done(),
+                    PinResult::Ok => {
+                        crate::data::reset::cancel();
+                        done();
+                    }
                     _ => {
                         p2.clear();
                         p2.set_enabled(true);
@@ -229,6 +234,7 @@ pub fn lock_screen(win: &Window) {
                 }
                 let ok = lock::verify_fingerprint().await && rt::run(lock::unlock_with_fingerprint()).await;
                 if ok {
+                    crate::data::reset::cancel();
                     done();
                 } else if let Some(p) = pc.borrow().clone() {
                     p.set_message(t("Couldn't unlock with your fingerprint. Use your PIN."), true);
@@ -239,6 +245,9 @@ pub fn lock_screen(win: &Window) {
     let p = pad(t("Unlock AdCtrl"), submit, fingerprint.clone());
     pad_cell.replace(Some(p.clone()));
     p.set_message(if crate::data::prefs::load().app_lock_fingerprint && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
+    if crate::data::reset::failed() {
+        p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
+    }
     let w = win.clone();
     p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
     if lock::lockout_remaining() > 0 {
@@ -256,23 +265,12 @@ pub fn lock_screen(win: &Window) {
 /// "Forgot PIN?": removes every server and password and the statistics kept on the phone.
 fn forgot(win: &Window) {
     let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts your saved passwords. AdCtrl will remove every server with its password, and the statistics kept on this phone. Nothing changes on your AdGuard Home servers."), t("Remove servers and reset"), true, move || {
+    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts your saved passwords. AdCtrl will remove every server with its password, and the statistics kept on this phone. Nothing changes on your AdGuard Home servers."), t("Continue"), true, move || {
         let w2 = w.clone();
-        rt::spawn_local(async move {
-            rt::run(async {
-                crate::data::servers::delete_all_passwords().await;
-                crate::data::state::clear_all_pause_secrets().await;
-                lock::reset().await;
-            })
-            .await;
-            for s in crate::data::servers::all() {
-                crate::bg::withdraw_server(&s.id);
-            }
-            crate::data::servers::remove_all();
-            crate::data::cache::forget_all();
-            crate::data::state::forget_all();
-            crate::bg::update_hold();
-            w2.show_main();
+        confirm(w.widget(), t("Delete and reset?"), t("This can't be undone."), t("Delete and reset"), true, move || {
+            // Everything is deleted at the next start, which is now (reset.rs).
+            crate::data::reset::start();
+            w2.toast(t("Something went wrong"));
         });
     });
 }
@@ -429,6 +427,7 @@ async fn ask(win: &Window) -> bool {
     let resolved = Rc::new(Cell::new(false));
     {
         let (tx, entry, msg, resolved, d2) = (tx.clone(), entry.clone(), msg.clone(), resolved.clone(), d.clone());
+        let win2 = win.clone();
         d.connect_response(None, move |dlg, r| match r {
             "ok" => {
                 let pin = entry.text().to_string();
@@ -447,6 +446,8 @@ async fn ask(win: &Window) -> bool {
             }
             "finger" => {
                 let (tx, resolved, msg, d3) = (tx.clone(), resolved.clone(), msg.clone(), d2.clone());
+                // The dialog closes on this choice: say what the app waits for (up to 30 s).
+                win2.toast(t("Touch the fingerprint sensor"));
                 rt::spawn_local(async move {
                     if lock::verify_fingerprint().await {
                         resolved.set(true);

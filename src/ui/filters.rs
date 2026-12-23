@@ -267,12 +267,12 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
         let head = hbox(8);
         let hl = label(&format!("{} · {}", if allow { t("Allowlists") } else { t("Blocklists") }, lists.len()), &["section-label"]);
         hl.set_hexpand(true);
-        // One line: in French and German the button's name gives way (ellipsized), not the title.
+        // One line; the button beside it is short, because its full name doesn't fit in French and German.
         hl.set_wrap(false);
         head.append(&hl);
         if !ro {
             let (v2, ex) = (v.clone(), existing.clone());
-            let add = button(if allow { t("Add allowlist") } else { t("Add blocklist") }, Some("list-add-symbolic"), move |_| list_sheet(&v2, None, allow, ex.clone()));
+            let add = button(t("Add"), Some("list-add-symbolic"), move |_| list_sheet(&v2, None, allow, ex.clone()));
             if let Some(c) = add.child().and_downcast::<adw::ButtonContent>() {
                 c.set_can_shrink(true);
             }

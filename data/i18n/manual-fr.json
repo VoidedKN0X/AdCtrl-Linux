@@ -1,4 +1,5 @@
 {
+"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "SANS GOOGLE · SANS TÉLÉMÉTRIE · ARM64",
  "4194304 is 4 MB, AdGuard Home's default. 0 keeps the TTL the upstream gave.": "4194304 correspond à 4 Mo, la valeur par défaut d'AdGuard Home. 0 conserve le TTL donné par le serveur amont.",
  "AdCtrl keeps running in the background while these checks are on, and starts with your phone. They only talk to your own AdGuard Home servers. With the app lock on, your server passwords stay usable in the background while these checks are on (see Privacy and security).": "AdCtrl continue de fonctionner en arrière-plan tant que ces vérifications sont activées, et démarre avec votre téléphone. Elles ne communiquent qu'avec vos propres serveurs AdGuard Home. Avec le verrouillage de l'app activé, vos mots de passe de serveur restent utilisables en arrière-plan tant que ces vérifications sont activées (voir Confidentialité et sécurité).",
  "Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.": "Les vérifications en arrière-plan sont activées : elles peuvent donc se connecter pendant qu'AdCtrl est verrouillé, et vos mots de passe de serveur ne sont alors chiffrés qu'avec le trousseau, comme sans verrouillage de l'app. Désactivez les vérifications en arrière-plan dans Notifications pour qu'ils soient aussi scellés par votre code PIN. AdCtrl ne contient ni statistiques d'usage ni pistage.",
@@ -23,5 +24,13 @@
  "{n} minute ago": "il y a {n} minute",
  "{n} minutes ago": "il y a {n} minutes",
  "Run in the background": "Fonctionner en arrière-plan",
- "Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Garde AdCtrl actif après sa fermeture et le lance à la connexion. Désactivé : ni vérifications en arrière-plan, ni push, ni pauses programmées tant qu'il est fermé."
+ "Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Garde AdCtrl actif après sa fermeture et le lance à la connexion. Désactivé : ni vérifications en arrière-plan, ni push, ni pauses programmées tant qu'il est fermé.",
+"Continue": "Continuer",
+"Delete and reset?": "Supprimer et réinitialiser ?",
+"This can't be undone.": "Cette action est irréversible.",
+"Delete and reset": "Supprimer et réinitialiser",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Tout n'a pas pu être supprimé : le verrouillage reste actif. Réessayez.",
+"Something went wrong": "Une erreur est survenue",
+"Add": "Ajouter",
+"Touch the fingerprint sensor": "Touchez le capteur d'empreintes"
 }

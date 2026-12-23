@@ -1,4 +1,5 @@
 {
+"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-FREI · OHNE TELEMETRIE · ARM64",
 "\"Recently\" means the client's newest 500 queries in the query log. They're only read while this page is open and never stored on the phone.": "„Zuletzt“ meint die neuesten 500 Anfragen des Clients im Abfrageprotokoll. Sie werden nur gelesen, solange diese Seite offen ist, und nie auf dem Handy gespeichert.",
 "\"{id}\" isn't an IP, CIDR, MAC address or ClientID.": "„{id}“ ist weder IP-, CIDR- oder MAC-Adresse noch ClientID.",
 "$important makes this allow rule win over every blocklist, blocked service, safe browsing and parental control. Devices may keep the old answer until it expires.": "$important lässt diese Zulassungsregel gegen jede Blockliste, jeden gesperrten Dienst, Safe Browsing und die Kindersicherung gewinnen. Geräte können die alte Antwort behalten, bis sie abläuft.",
@@ -863,5 +864,12 @@
 "Give an address of your own": "Eine eigene Adresse angeben",
 "Instead of the client's network": "Statt des Netzes des Clients",
 "Wait for an upstream server (seconds)": "Auf einen Upstream-Server warten (Sekunden)",
-"AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does.": "AdGuard Home auf {server} startet seinen DNS-Server mit diesen Einstellungen neu. DNS kann dabei kurz ausfallen."
+"AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does.": "AdGuard Home auf {server} startet seinen DNS-Server mit diesen Einstellungen neu. DNS kann dabei kurz ausfallen.",
+"Delete and reset?": "Löschen und zurücksetzen?",
+"This can't be undone.": "Das lässt sich nicht rückgängig machen.",
+"Delete and reset": "Zurücksetzen",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
+"Something went wrong": "Etwas ist schiefgelaufen",
+"Add": "Hinzufügen",
+"Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor"
 }

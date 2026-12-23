@@ -123,7 +123,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     s.set_justify(gtk::Justification::Center);
     s.set_halign(gtk::Align::Center);
     col.append(&s);
-    let b = label("GOOGLE-FREE · TELEMETRY-FREE · ARM64", &["footer-badges"]);
+    let b = label(t("GOOGLE-FREE · TELEMETRY-FREE · ARM64"), &["footer-badges"]);
     b.set_halign(gtk::Align::Center);
     b.set_margin_top(16);
     col.append(&b);

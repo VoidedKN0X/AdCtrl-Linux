@@ -1,4 +1,5 @@
 {
+"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-FREI · OHNE TELEMETRIE · ARM64",
  "4194304 is 4 MB, AdGuard Home's default. 0 keeps the TTL the upstream gave.": "4194304 sind 4 MB, der Standard von AdGuard Home. 0 behält die TTL des Upstreams bei.",
  "AdCtrl keeps running in the background while these checks are on, and starts with your phone. They only talk to your own AdGuard Home servers. With the app lock on, your server passwords stay usable in the background while these checks are on (see Privacy and security).": "AdCtrl läuft im Hintergrund weiter, solange diese Prüfungen an sind, und startet mit deinem Handy. Sie sprechen nur mit deinen eigenen AdGuard-Home-Servern. Mit App-Sperre bleiben deine Server-Passwörter im Hintergrund nutzbar, solange diese Prüfungen an sind (siehe Datenschutz und Sicherheit).",
  "Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.": "Hintergrundprüfungen sind an, sie können sich also anmelden, während AdCtrl gesperrt ist: Deine Server-Passwörter sind dann nur mit dem Schlüsselbund verschlüsselt, wie ohne App-Sperre. Schalte die Hintergrundprüfungen unter Benachrichtigungen aus, damit sie auch mit deiner PIN versiegelt bleiben. AdCtrl hat keine Analysen und kein Tracking.",
@@ -23,5 +24,13 @@
  "{n} minute ago": "vor {n} Minute",
  "{n} minutes ago": "vor {n} Minuten",
  "Run in the background": "Im Hintergrund ausführen",
- "Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Lässt AdCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Hintergrundprüfungen, kein Push und keine geplanten Pausen, solange es geschlossen ist."
+ "Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Lässt AdCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Hintergrundprüfungen, kein Push und keine geplanten Pausen, solange es geschlossen ist.",
+"Continue": "Weiter",
+"Delete and reset?": "Löschen und zurücksetzen?",
+"This can't be undone.": "Das lässt sich nicht rückgängig machen.",
+"Delete and reset": "Zurücksetzen",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
+"Something went wrong": "Etwas ist schiefgelaufen",
+"Add": "Hinzufügen",
+"Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor"
 }

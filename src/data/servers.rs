@@ -140,16 +140,6 @@ pub fn remove(id: &str) {
     forget_cached(id);
 }
 
-/// "Forgot PIN?": every server goes.
-pub fn remove_all() {
-    with(|s| {
-        s.servers.clear();
-        s.active = None;
-        persist(s);
-    });
-    *SECRET_CACHE.lock().unwrap() = None;
-}
-
 pub fn new_id() -> String {
     use rand::RngCore;
     let mut b = [0u8; 16];

@@ -64,12 +64,6 @@ pub fn forget_server(id: &str) {
     write("pause_ends.json", &e);
 }
 
-pub fn forget_all() {
-    for f in ["checks.json", "scheduled.json", "pause_ends.json"] {
-        let _ = std::fs::remove_file(dir().join(f));
-    }
-}
-
 // ---------- Pause at a set time ----------
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

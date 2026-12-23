@@ -221,6 +221,7 @@ pub fn pill(text: &str, suggested: bool, on: impl Fn(&gtk::Button) + 'static) ->
     let b = gtk::Button::builder().label(text).css_classes(["pill"]).build();
     b.add_css_class(if suggested { "suggested-action" } else { "secondary" });
     b.connect_clicked(on);
+    wrap_label(&b);
     b
 }
 
@@ -290,6 +291,7 @@ pub fn sub_page(title: &str, child: &impl IsA<gtk::Widget>) -> adw::NavigationPa
 pub fn flat(text: &str, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().label(text).css_classes(["flat"]).build();
     b.connect_clicked(on);
+    wrap_label(&b);
     b
 }
 
@@ -404,4 +406,13 @@ pub fn auto_respond(d: &adw::AlertDialog) {
         d.emit_by_name::<()>("response", &[&"ok"]);
         d.close();
     });
+}
+
+/// The button's words take more lines when they don't fit on one (large text, longer languages): a
+/// button that can't shrink makes the whole page wider than the screen.
+pub fn wrap_label(b: &gtk::Button) {
+    if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+        l.set_wrap(true);
+        l.set_justify(gtk::Justification::Center);
+    }
 }

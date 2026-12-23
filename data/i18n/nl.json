@@ -1,4 +1,5 @@
 {
+"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-VRIJ · ZONDER TELEMETRIE · ARM64",
 "\"Recently\" means the client's newest 500 queries in the query log. They're only read while this page is open and never stored on the phone.": "\"Recent\" betekent de nieuwste 500 query's van de client in het querylogboek. Ze worden alleen gelezen terwijl deze pagina open is en nooit op de telefoon bewaard.",
 "\"{id}\" isn't an IP, CIDR, MAC address or ClientID.": "\"{id}\" is geen IP-, CIDR- of MAC-adres en geen ClientID.",
 "$important makes this allow rule win over every blocklist, blocked service, safe browsing and parental control. Devices may keep the old answer until it expires.": "$important laat deze toelatingsregel winnen van elke blokkeerlijst, geblokkeerde dienst, veilig browsen en ouderlijk toezicht. Apparaten kunnen het oude antwoord houden tot het verloopt.",
@@ -863,5 +864,12 @@
 "Give an address of your own": "Een eigen adres opgeven",
 "Instead of the client's network": "In plaats van het netwerk van de client",
 "Wait for an upstream server (seconds)": "Wachten op een upstreamserver (seconden)",
-"AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does.": "AdGuard Home op {server} herstart zijn DNS-server met deze instellingen. DNS kan even wegvallen."
+"AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does.": "AdGuard Home op {server} herstart zijn DNS-server met deze instellingen. DNS kan even wegvallen.",
+"Delete and reset?": "Wissen en resetten?",
+"This can't be undone.": "Dit kan niet ongedaan gemaakt worden.",
+"Delete and reset": "Wissen en resetten",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon gewist worden, dus blijft de app-vergrendeling aan. Probeer opnieuw.",
+"Something went wrong": "Er ging iets mis",
+"Add": "Toevoegen",
+"Touch the fingerprint sensor": "Raak de vingerafdruksensor aan"
 }

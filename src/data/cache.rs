@@ -83,7 +83,3 @@ pub async fn load(id: &str) -> Option<OverviewSnapshot> {
 pub fn forget(id: &str) {
     let _ = std::fs::remove_file(dir().join(format!("{id}.json")));
 }
-
-pub fn forget_all() {
-    let _ = std::fs::remove_dir_all(dir());
-}

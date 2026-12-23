@@ -1,4 +1,5 @@
 {
+"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-VRIJ · ZONDER TELEMETRIE · ARM64",
  "4194304 is 4 MB, AdGuard Home's default. 0 keeps the TTL the upstream gave.": "4194304 is 4 MB, de standaard van AdGuard Home. 0 behoudt de TTL die de upstream gaf.",
  "AdCtrl keeps running in the background while these checks are on, and starts with your phone. They only talk to your own AdGuard Home servers. With the app lock on, your server passwords stay usable in the background while these checks are on (see Privacy and security).": "AdCtrl blijft op de achtergrond draaien zolang deze controles aan staan, en start mee met je telefoon. Ze praten alleen met je eigen AdGuard Home-servers. Met de app-vergrendeling aan blijven je serverwachtwoorden op de achtergrond bruikbaar zolang deze controles aan staan (zie Privacy en beveiliging).",
  "Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.": "Achtergrondcontroles staan aan, dus die kunnen nog aanmelden terwijl AdCtrl vergrendeld is: je serverwachtwoorden zijn dan alleen versleuteld met de sleutelbos, zoals zonder app-vergrendeling. Zet achtergrondcontroles uit in Meldingen om ze ook met je pincode te verzegelen. AdCtrl heeft geen analytics of tracking.",
@@ -23,5 +24,13 @@
  "{n} minute ago": "{n} minuut geleden",
  "{n} minutes ago": "{n} minuten geleden",
  "Run in the background": "Op de achtergrond draaien",
- "Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Houdt AdCtrl actief nadat je het sluit en start het wanneer je inlogt. Uit: geen achtergrondcontroles, push of geplande pauzes zolang het gesloten is."
+ "Keeps AdCtrl running after you close it, and starts it when you log in. Off: no background checks, push or timed pauses while it's closed.": "Houdt AdCtrl actief nadat je het sluit en start het wanneer je inlogt. Uit: geen achtergrondcontroles, push of geplande pauzes zolang het gesloten is.",
+"Continue": "Doorgaan",
+"Delete and reset?": "Wissen en resetten?",
+"This can't be undone.": "Dit kan niet ongedaan gemaakt worden.",
+"Delete and reset": "Wissen en resetten",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon gewist worden, dus blijft de app-vergrendeling aan. Probeer opnieuw.",
+"Something went wrong": "Er ging iets mis",
+"Add": "Toevoegen",
+"Touch the fingerprint sensor": "Raak de vingerafdruksensor aan"
 }
