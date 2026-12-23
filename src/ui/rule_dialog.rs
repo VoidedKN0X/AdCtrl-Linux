@@ -143,6 +143,7 @@ pub fn open(win: &Window, target: RuleTarget, after: impl Fn() + 'static) {
             RuleScope::WholeDomain => f("All of {domain} and its subdomains", &[("domain", &registrable)]),
         };
         let cb = gtk::CheckButton::with_label(&text);
+        crate::ui::widgets::wrap_check(&cb);
         if let Some(fb) = &first {
             cb.set_group(Some(fb));
         } else {

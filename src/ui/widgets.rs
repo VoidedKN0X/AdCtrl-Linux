@@ -416,3 +416,13 @@ pub fn wrap_label(b: &gtk::Button) {
         l.set_justify(gtk::Justification::Center);
     }
 }
+
+/// A tick box's words go on in a next line when they don't fit on one: a tick box that can't shrink
+/// makes its page or dialog wider than the screen (large text, longer languages).
+pub fn wrap_check(c: &gtk::CheckButton) {
+    if let Some(l) = c.last_child().and_downcast::<gtk::Label>() {
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_xalign(0.0);
+    }
+}
