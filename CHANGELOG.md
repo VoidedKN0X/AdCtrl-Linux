@@ -4,6 +4,11 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-24)
+
+while this phone's keyring doesn't answer, the overview no longer says "Offline", and the shield on the protection card keeps its round shape.
+Fixed: with large text the picture at the top of the You page keeps its shape.
+
 ## v1.0.18 (2026-12-24)
 
 When the phone's keyring doesn't answer, AdCtrl says so after three seconds instead of waiting for the server, doesn't sign in with an empty password, and goes on by itself as soon as the keyring answers. A PIN that couldn't be checked isn't called wrong and doesn't count as a wrong try, and the app says so when the key behind the PIN is gone. App lock doesn't go off while a saved password can't be read. A wait after wrong PINs goes on while the app is closed and doesn't begin again once it is over. The texts in the app store and the launcher are in Dutch, French and German too.
