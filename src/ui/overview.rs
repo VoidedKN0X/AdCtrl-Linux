@@ -151,7 +151,8 @@ pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_sp
                 return false;
             }
             let online = c.status.is_some() && c.error.is_none();
-            let up = online || c.loading;
+            // A silent keyring says nothing about the server; the banner tells what the page waits for.
+            let up = online || c.loading || matches!(c.error, Some(AghError::Keyring));
             v2.subtitle.set_label(&if up { w.server().map(|s| s.name).unwrap_or_default() } else { f("AdGuard Home · {state}", &[("state", &t("Offline"))]) });
             if up {
                 v2.subtitle.remove_css_class("offline");
