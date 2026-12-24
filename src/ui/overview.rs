@@ -9,7 +9,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use crate::api::models::*;
-use crate::api::AghVersion;
+use crate::api::{AghError, AghVersion};
 use crate::i18n::{f, plural, t};
 use crate::logic::attention::{self, AttentionItem, Severity};
 use crate::logic::ops::{self, now_ms, OverviewSnapshot, QuerySearch};
@@ -209,6 +209,14 @@ fn refresh(v: &Rc<View>, force: bool) {
     let check_version = force || now_ms() - checked > 6 * 3_600_000 || prev.is_none();
     let v = v.clone();
     let id = api.server.id.clone();
+    // The keyring gets its time to answer (or to be unlocked), but the page says what it waits for.
+    let v2 = v.clone();
+    glib::timeout_add_local_once(std::time::Duration::from_secs(3), move || {
+        if STATE.with(|s| s.borrow().loading) && crate::data::servers::asking_keyring() {
+            v2.win.report_error(&AghError::Keyring);
+            render(&v2);
+        }
+    });
     rt::spawn_local(async move {
         let r = rt::run(ops::refresh_overview(api, range, force, check_version, prev)).await;
         if v.win.server().map(|s| s.id) != Some(id) {
@@ -241,6 +249,14 @@ fn refresh(v: &Rc<View>, force: bool) {
             }
             Err(e) => {
                 v.win.report_error(&e);
+                if matches!(e, AghError::Keyring) {
+                    let v = v.clone();
+                    glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
+                        if v.content.is_mapped() && !STATE.with(|s| s.borrow().loading) && !crate::data::lock::is_locked() {
+                            refresh(&v, false);
+                        }
+                    });
+                }
                 STATE.with(|s| {
                     let mut s = s.borrow_mut();
                     s.loading = false;
@@ -352,7 +368,9 @@ pub fn connection_banner(win: &Window, e: &crate::api::AghError) -> gtk::Box {
     let h = hbox(12);
     h.append(&gtk::Image::from_icon_name("network-offline-symbolic"));
     let col = vbox(2);
-    col.append(&label(t("Connection problem"), &["heading"]));
+    if !matches!(e, Keyring) {
+        col.append(&label(t("Connection problem"), &["heading"]));
+    }
     col.append(&label(&win.error_text(e), &[]));
     h.append(&col);
     b.append(&h);
@@ -863,7 +881,10 @@ fn protection_card(v: &Rc<View>, server_name: &str, p: Protection, read_only: bo
     };
     let tl = label(title, &["protection-title"]);
     col.append(&tl);
+    // Then the banner above says what it waits for.
+    let keyring = matches!(v.win.connection().error, Some(AghError::Keyring));
     let body_text = move || match protection(now_ms()) {
+        Protection::Unknown if keyring => String::new(),
         Protection::On => String::new(),
         Protection::Paused(left) => f("Back on by itself in {time}", &[("time", &fmt::countdown(left))]),
         Protection::Off => t("Off until someone turns it back on. Nothing is blocked.").into(),

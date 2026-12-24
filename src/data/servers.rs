@@ -276,7 +276,33 @@ async fn ask(id: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
     #[cfg(test)]
     return super::fake_keyring::ask("password", id, what);
     #[cfg(not(test))]
-    super::guard::keyring_of(crate::app_id(), "password", Some(("server", id)), what).await
+    {
+        let _asking = Asking::new();
+        super::guard::keyring_of(crate::app_id(), "password", Some(("server", id)), what).await
+    }
+}
+
+static ASKING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Counts a question to the keyring for as long as it runs, also when it's dropped halfway.
+struct Asking;
+
+impl Asking {
+    fn new() -> Self {
+        ASKING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Asking
+    }
+}
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        ASKING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// A password is being asked of the keyring at this moment, and hasn't come yet.
+pub fn asking_keyring() -> bool {
+    ASKING.load(std::sync::atomic::Ordering::SeqCst) > 0
 }
 
 /// What's stored for a server: the password, or a sealed one ("vault1:…"). Err: the keyring didn't answer.
@@ -380,6 +406,14 @@ pub async fn apply_sealing(seal: bool) -> bool {
 mod tests {
     use super::*;
     use crate::data::fake_keyring::with;
+
+    #[test]
+    fn asking_ends_with_the_question() {
+        let a = Asking::new();
+        assert!(asking_keyring());
+        drop(a);
+        assert!(!asking_keyring());
+    }
 
     #[tokio::test]
     async fn a_silent_keyring_is_not_no_password() {
