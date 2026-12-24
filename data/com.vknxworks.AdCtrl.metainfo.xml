@@ -90,6 +90,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.20" date="2026-12-24">
+      <description>
+        <p>The app lock now covers everything of AdCtrl, open dialogs included. After unlocking, what was open and typed is still there.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.20</url>
+    </release>
     <release version="1.0.19" date="2026-12-24">
       <description>
         <p>While this phone's keyring doesn't answer, the overview no longer says "Offline", and the shield on the protection card keeps its round shape.</p>

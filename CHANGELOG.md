@@ -4,6 +4,12 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-24)
+
+the app lock now covers everything of AdCtrl, open dialogs included. After unlocking, what was open and typed is still there.
+Fixed: with "Confirm changes" on, tapping the protection switch asked for your PIN before you had picked how long to pause, and the PIN question could come back with buttons that did nothing after a wrong PIN.
+Fixed: opening a menu no longer counts as leaving the app, so it doesn't lock AdCtrl.
+
 ## v1.0.19 (2026-12-24)
 
 while this phone's keyring doesn't answer, the overview no longer says "Offline", and the shield on the protection card keeps its round shape.
