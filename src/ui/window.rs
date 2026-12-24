@@ -54,7 +54,8 @@ impl Window {
         toasts.set_child(Some(&nav));
         let layer = gtk::Overlay::new();
         layer.set_child(Some(&toasts));
-        let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&layer).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
+        crate::ui::cover::install(&win, &layer);
         crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|w| {
             if crate::bg::wanted() {
@@ -70,10 +71,13 @@ impl Window {
         win.connect_is_active_notify(|w| {
             if !w.is_active() {
                 crate::data::lock::left_app();
-            } else if crate::data::lock::needs_unlock() {
-                if let Some(me) = Window::current() {
-                    me.show_lock();
+            } else {
+                if crate::data::lock::needs_unlock() {
+                    if let Some(me) = Window::current() {
+                        me.show_lock();
+                    }
                 }
+                crate::data::away::here();
             }
         });
         let this = Self(Rc::new(Inner {
@@ -95,6 +99,10 @@ impl Window {
         CURRENT.with(|c| c.borrow().clone())
     }
     pub fn present(&self) {
+        // Locked before it's on the screen again, not once it is.
+        if crate::data::lock::enabled() && crate::data::lock::needs_unlock() {
+            self.show_lock();
+        }
         self.0.win.present();
     }
     pub fn widget(&self) -> &adw::ApplicationWindow {
@@ -265,7 +273,7 @@ impl Window {
     }
 
     pub fn show_lock(&self) {
-        if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
+        if crate::ui::cover::shown(&self.0.win) {
             return;
         }
         crate::data::lock::lock();

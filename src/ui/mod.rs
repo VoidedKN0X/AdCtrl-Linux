@@ -9,6 +9,7 @@ pub mod dns_server;
 pub mod filters;
 pub mod fmt;
 pub mod home;
+pub mod cover;
 pub mod lock;
 pub mod overview;
 pub mod queries;

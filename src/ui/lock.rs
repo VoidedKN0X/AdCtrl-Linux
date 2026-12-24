@@ -194,15 +194,11 @@ fn refused(r: PinResult) -> &'static str {
 
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
-    let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
     let done = {
-        let (w, pc) = (win.clone(), page_cell.clone());
+        let w = win.clone();
         Rc::new(move || {
             lock::unlocked();
-            let p = pc.borrow().clone();
-            if let Some(p) = &p {
-                close_page(w.nav(), p);
-            }
+            crate::ui::cover::hide(w.widget());
             w.unlocked();
         })
     };
@@ -257,14 +253,16 @@ pub fn lock_screen(win: &Window) {
     if crate::data::reset::failed() {
         p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
     }
-    let w = win.clone();
-    p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
+    let (w, p2) = (win.clone(), Rc::downgrade(&p));
+    p.bottom.append(&flat(t("Forgot PIN?"), move |_| {
+        if let Some(p) = p2.upgrade() {
+            forgot(&w, &p);
+        }
+    }));
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    let page = adw::NavigationPage::builder().title(t("Locked")).tag("lock").child(&scrolled(&p.root)).can_pop(false).build();
-    page_cell.replace(Some(page.clone()));
-    win.nav().push(&page);
+    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
     p.root.grab_focus();
     if let Some(fp) = fingerprint {
         glib::idle_add_local_once(move || fp());
@@ -272,24 +270,24 @@ pub fn lock_screen(win: &Window) {
 }
 
 /// "Forgot PIN?": removes every server and password and the statistics kept on the phone.
-fn forgot(win: &Window) {
-    let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, AdCtrl erases:\n\n• every server with its password\n• the statistics kept on this phone\n• notification settings and the push address\n• AdCtrl's other settings\n\nNothing changes on your AdGuard Home servers. AdCtrl can't end a device's pause that is still running any more: end it in AdGuard Home. AdCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
-        let w2 = w.clone();
-        confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. AdCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
-            let w3 = w2.clone();
+fn forgot(win: &Window, pad: &Rc<Pad>) {
+    let (w, pad) = (win.clone(), pad.clone());
+    crate::ui::cover::own(|| confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, AdCtrl erases:\n\n• every server with its password\n• the statistics kept on this phone\n• notification settings and the push address\n• AdCtrl's other settings\n\nNothing changes on your AdGuard Home servers. AdCtrl can't end a device's pause that is still running any more: end it in AdGuard Home. AdCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
+        let pad = pad.clone();
+        crate::ui::cover::own(|| confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. AdCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
+            let pad = pad.clone();
             rt::spawn_local(async move {
                 // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
                 if !crate::data::guard::phone_password().await {
-                    w3.toast(t("Couldn't confirm it's you"));
+                    pad.set_message(t("Couldn't confirm it's you"), true);
                     return;
                 }
                 // Everything is deleted at the next start, which is now (reset.rs).
                 crate::data::reset::start();
-                w3.toast(t("Something went wrong"));
+                pad.set_message(t("Something went wrong"), true);
             });
-        });
-    });
+        }));
+    }));
 }
 
 /// A PIN flow page: [steps] decides what happens with each PIN entered.
@@ -418,72 +416,118 @@ pub fn serve_confirmations(win: &Window) {
     });
 }
 
+/// A button in the dialog itself. An AlertDialog closes the moment one of its own responses is tapped,
+/// and a closed dialog is soon freed (release.rs): after a slow check it came back with dead buttons.
+fn check_button(b: &gtk::Box, text: &str, main: bool) -> gtk::Button {
+    let x = gtk::Button::with_label(text);
+    if main {
+        x.add_css_class("suggested-action");
+    }
+    b.append(&x);
+    x
+}
+
 async fn ask(win: &Window) -> bool {
     if !win.widget().is_visible() {
         return false;
     }
+    // A sheet that has just been told to close must be gone first: libadwaita leaves it standing
+    // when another dialog opens meanwhile, and takes the focus away from the PIN.
+    for _ in 0..10 {
+        if win.widget().visible_dialog().is_none() {
+            break;
+        }
+        glib::timeout_future(std::time::Duration::from_millis(60)).await;
+    }
     let (tx, rx) = async_channel::bounded::<bool>(1);
     let b = vbox(10);
     let entry = gtk::PasswordEntry::builder().placeholder_text(t("Enter your PIN")).build();
-    
     b.append(&entry);
     let msg = label("", &["error", "caption"]);
     b.append(&msg);
+    let fp = crate::data::prefs::load().app_lock_fingerprint && !lock::pin_required();
+    let ok = Some(check_button(&b, t("OK"), true));
+    let finger = fp.then(|| check_button(&b, t("Use fingerprint"), false));
     let d = adw::AlertDialog::new(Some(t("Confirm the change")), Some(t("AdCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.")));
     d.set_extra_child(Some(&b));
     d.add_response("cancel", t("Cancel"));
-    let fp = crate::data::prefs::load().app_lock_fingerprint && !lock::pin_required();
-    if fp {
-        d.add_response("finger", t("Use fingerprint"));
-    }
-    d.add_response("ok", t("OK"));
-    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
-    d.set_default_response(Some("ok"));
     d.set_close_response("cancel");
     let resolved = Rc::new(Cell::new(false));
-    {
-        let (tx, entry, msg, resolved, d2) = (tx.clone(), entry.clone(), msg.clone(), resolved.clone(), d.clone());
-        let win2 = win.clone();
-        d.connect_response(None, move |dlg, r| match r {
-            "ok" => {
-                let pin = entry.text().to_string();
-                let (tx, msg, resolved, dlg, d3, entry2) = (tx.clone(), msg.clone(), resolved.clone(), dlg.clone(), d2.clone(), entry.clone());
-                rt::spawn_local(async move {
-                    if rt::run(lock::unlock_with_pin(pin)).await == PinResult::Ok {
-                        resolved.set(true);
-                        let _ = tx.try_send(true);
-                        dlg.close();
-                    } else {
-                        msg.set_label(t("Wrong PIN"));
-                        entry2.set_text("");
-                        d3.present(gtk::Window::list_toplevels().first().and_then(|w| w.clone().downcast::<gtk::Window>().ok()).as_ref());
-                    }
-                });
+    // The buttons rest while a check runs, so one tap is one try.
+    let rest = {
+        let (ok, finger) = (ok.clone(), finger.clone());
+        Rc::new(move |on: bool| {
+            for x in ok.iter().chain(finger.iter()) {
+                x.set_sensitive(!on);
             }
-            "finger" => {
-                let (tx, resolved, msg, d3) = (tx.clone(), resolved.clone(), msg.clone(), d2.clone());
-                // The dialog closes on this choice: say what the app waits for (up to 30 s).
-                win2.toast(t("Touch the fingerprint sensor"));
-                rt::spawn_local(async move {
-                    if lock::verify_fingerprint().await {
-                        resolved.set(true);
-                        let _ = tx.try_send(true);
-                    } else {
-                        msg.set_label(t("Couldn't unlock with your fingerprint. Use your PIN."));
-                        d3.present(gtk::Window::list_toplevels().first().and_then(|w| w.clone().downcast::<gtk::Window>().ok()).as_ref());
-                    }
-                });
-            }
-            _ => {
-                if !resolved.get() {
-                    let _ = tx.try_send(false);
-                }
+        })
+    };
+    if let Some(ok) = &ok {
+        let ok2 = ok.downgrade();
+        entry.connect_activate(move |_| {
+            if let Some(ok) = ok2.upgrade() {
+                ok.emit_clicked();
             }
         });
+        let (tx, entry, msg, resolved, rest, weak) = (tx.clone(), entry.clone(), msg.clone(), resolved.clone(), rest.clone(), d.downgrade());
+        ok.connect_clicked(move |_| {
+            let (tx, entry, msg, resolved, rest, weak) = (tx.clone(), entry.clone(), msg.clone(), resolved.clone(), rest.clone(), weak.clone());
+            rest(true);
+            msg.set_label("");
+            let pin = entry.text().to_string();
+            rt::spawn_local(async move {
+                let right = rt::run(lock::unlock_with_pin(pin)).await == PinResult::Ok;
+                rest(false);
+                if right {
+                    resolved.set(true);
+                    let _ = tx.try_send(true);
+                    if let Some(d) = weak.upgrade() {
+                        d.close();
+                    }
+                } else {
+                    msg.set_label(t("Wrong PIN"));
+                    entry.set_text("");
+                    entry.grab_focus();
+                }
+            });
+        });
     }
-    // Keep the dialog open on "ok" until the PIN is checked.
-    d.set_response_enabled("ok", true);
+    if let Some(finger) = &finger {
+        let (tx, msg, resolved, rest, weak) = (tx.clone(), msg.clone(), resolved.clone(), rest.clone(), d.downgrade());
+        finger.connect_clicked(move |_| {
+            let (tx, msg, resolved, rest, weak) = (tx.clone(), msg.clone(), resolved.clone(), rest.clone(), weak.clone());
+            rest(true);
+            msg.set_label(t("Touch the fingerprint sensor"));
+            rt::spawn_local(async move {
+                let right = lock::verify_fingerprint().await;
+                rest(false);
+                if right {
+                    resolved.set(true);
+                    let _ = tx.try_send(true);
+                    if let Some(d) = weak.upgrade() {
+                        d.close();
+                    }
+                } else {
+                    msg.set_label(t("Couldn't unlock with your fingerprint. Use your PIN."));
+                }
+            });
+        });
+    }
+    d.connect_response(None, move |_, _| {
+        // Closed without a right answer, also while a check still ran.
+        if !resolved.replace(true) {
+            let _ = tx.try_send(false);
+        }
+    });
+    // Each time it appears, also after unlocking: the dialog itself gives the focus to "Cancel".
+    entry.connect_map(|e| {
+        let e = e.downgrade();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(150), move || {
+            if let Some(e) = e.upgrade().filter(|e| e.is_mapped() && !e.state_flags().contains(gtk::StateFlags::FOCUS_WITHIN)) {
+                e.grab_focus();
+            }
+        });
+    });
     d.present(Some(win.widget()));
-    entry.grab_focus();
     rx.recv().await.unwrap_or(false)
 }

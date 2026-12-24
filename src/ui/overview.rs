@@ -923,12 +923,19 @@ fn protection_card(v: &Rc<View>, server_name: &str, p: Protection, read_only: bo
         let busy = STATE.with(|s| s.borrow().busy);
         sw.set_sensitive(!busy);
         let v2 = v.clone();
+        let mine = Cell::new(false);
         sw.connect_state_set(move |sw, on| {
+            if mine.get() {
+                return glib::Propagation::Proceed;
+            }
             if on {
                 change_protection(&v2, None, false);
             } else {
-                // Nothing changes until a duration is picked.
+                // Nothing changes until a duration is picked. (Putting the switch back is no wish of the
+                // user: it sent "protection on" to the server, and asked for the PIN for that.)
+                mine.set(true);
                 sw.set_active(true);
+                mine.set(false);
                 pause_sheet(&v2);
             }
             glib::Propagation::Stop
