@@ -11,7 +11,7 @@ use std::sync::{Mutex, RwLock};
 
 use serde::{Deserialize, Serialize};
 
-use super::guard::{self, Secret};
+use super::guard::Secret;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -273,7 +273,10 @@ pub fn forget_secrets() {
 }
 
 async fn ask(id: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
-    guard::keyring_of(crate::app_id(), "password", Some(("server", id)), what).await
+    #[cfg(test)]
+    return super::fake_keyring::ask("password", id, what);
+    #[cfg(not(test))]
+    super::guard::keyring_of(crate::app_id(), "password", Some(("server", id)), what).await
 }
 
 /// What's stored for a server: the password, or a sealed one ("vault1:…"). Err: the keyring didn't answer.
@@ -371,4 +374,22 @@ pub async fn apply_sealing(seal: bool) -> bool {
         };
     }
     done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::fake_keyring::with;
+
+    #[tokio::test]
+    async fn a_silent_keyring_is_not_no_password() {
+        assert_eq!(password("test-1").await, Ok(String::new()));
+        assert!(write_stored("test-1", "Home", "secret-1").await);
+        with(|k| (k.silent, k.writes) = (true, 0));
+        assert_eq!(password("test-1").await, Err(()));
+        assert!(!write_stored("test-1", "Home", "secret-2").await);
+        with(|k| k.silent = false);
+        assert_eq!(password("test-1").await, Ok("secret-1".into()));
+        assert_eq!(with(|k| k.writes), 0);
+    }
 }
