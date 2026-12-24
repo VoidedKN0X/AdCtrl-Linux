@@ -870,10 +870,13 @@ fn protection_card(v: &Rc<View>, server_name: &str, p: Protection, read_only: bo
         img.set_halign(gtk::Align::Center);
         badge.append(&img);
         badge.set_valign(gtk::Align::Center);
+        // The spare width goes to the text, not to the badge.
+        badge.set_hexpand(false);
         row.append(&badge);
     }
     let col = vbox(2);
     col.set_hexpand(true);
+    col.set_valign(gtk::Align::Center);
     let title = match p {
         Protection::On => t("Protection is on"),
         Protection::Paused(_) => t("Protection is paused"),
@@ -892,6 +895,7 @@ fn protection_card(v: &Rc<View>, server_name: &str, p: Protection, read_only: bo
         Protection::Unknown => t("Waiting for the server…").into(),
     };
     let body = label(&if p == Protection::On { f("{server} is blocking ads and trackers for your network", &[("server", &server_name)]) } else { body_text() }, &["dim-label"]);
+    body.set_visible(!body.label().is_empty());
     if matches!(p, Protection::Paused(_)) {
         v.live.borrow_mut().push((body.clone(), Box::new(body_text)));
     }

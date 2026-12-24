@@ -51,6 +51,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             i.upcast()
         }
     };
+    // Keeps its shape when large text makes the lines next to it taller.
+    tile.set_valign(gtk::Align::Center);
     head.append(&tile);
     let info = vbox(4);
     info.set_valign(gtk::Align::Center);
