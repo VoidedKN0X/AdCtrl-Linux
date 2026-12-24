@@ -31,6 +31,8 @@ pub enum AghError {
     Cancelled,
     /// This AdGuard Home can't pause protection for a set time.
     TimedPauseUnsupported,
+    /// The keyring, which keeps the password, didn't answer; nothing was sent.
+    Keyring,
     /// Any other error status, with AdGuard Home's text.
     Server(u16, Option<String>),
 }
@@ -79,6 +81,7 @@ impl AghError {
             AghError::BlockedHost => t("AdCtrl only connects to the servers you added, so this request wasn't sent.").into(),
             AghError::ReadOnly => t("This server is in read-only mode, so nothing was changed. Turn read-only mode off to make changes.").into(),
             AghError::Cancelled => t("Cancelled: the change wasn't confirmed with your fingerprint or app PIN, so nothing was sent.").into(),
+            AghError::Keyring => t("This phone's keyring isn't answering, so the password of this server can't be read. It's still there. Try again.").to_string(),
             AghError::TimedPauseUnsupported => f("{host} can't pause protection for a set time. Choose \"Until I turn it back on\" instead.", &[("host", &host)]),
             AghError::Server(code, _) => f("AdGuard Home returned an error ({code}).", &[("code", code)]),
         };

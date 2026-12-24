@@ -87,10 +87,21 @@ pub fn page(win: &Window, existing: Option<Server>, first: bool) -> adw::Navigat
     if let Some(s) = existing.clone() {
         let fm = form.clone();
         rt::spawn_local(async move {
-            let id = s.id.clone();
-            let pw = rt::run(async move { servers::password(&id).await }).await;
-            fm.existing_pw.replace(pw);
-            validate(&fm);
+            // Asked again while the form is open, as long as the keyring doesn't answer.
+            let weak = Rc::downgrade(&fm);
+            drop(fm);
+            loop {
+                let id = s.id.clone();
+                let pw = rt::run(async move { servers::password(&id).await }).await;
+                let Some(fm) = weak.upgrade() else { return };
+                if let Ok(pw) = pw {
+                    fm.existing_pw.replace(pw);
+                    validate(&fm);
+                    return;
+                }
+                drop(fm);
+                gtk::glib::timeout_future_seconds(5).await;
+            }
         });
     }
     // For checking on a device: ADCTRL_FILL=address,username,password[,http] fills the form.
@@ -319,9 +330,13 @@ fn connected(win: &Window, fm: &Rc<Form>, server: Server, secret: String, status
         }
         let (w2, s2, pw) = (w.clone(), s.clone(), secret.clone());
         rt::spawn_local(async move {
-            let id = s2.id.clone();
+            let (id, name) = (s2.id.clone(), s2.name.clone());
+            crate::data::guard::ask_again();
+            if !rt::run(async move { servers::save_password(&id, &name, &pw).await }).await {
+                w2.toast(t("This phone's keyring didn't answer, so nothing was changed. Try again."));
+                return;
+            }
             servers::save(&s2);
-            rt::run(async move { servers::save_password(&id, &pw).await }).await;
             servers::set_active(Some(&s2.id));
             servers::end_setup();
             let _ = first;

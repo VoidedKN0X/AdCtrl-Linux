@@ -166,10 +166,10 @@ impl AghClient {
         Ok(u)
     }
 
-    async fn password(&self) -> String {
+    async fn password(&self) -> Result<String, AghError> {
         match &self.mode {
-            Mode::Setup(p) | Mode::PauseEnd(p) => p.clone(),
-            _ => crate::data::servers::password(&self.server.id).await,
+            Mode::Setup(p) | Mode::PauseEnd(p) => Ok(p.clone()),
+            _ => crate::data::servers::password(&self.server.id).await.map_err(|()| AghError::Keyring),
         }
     }
 
@@ -187,7 +187,7 @@ impl AghClient {
         if let Some(e) = crate::data::servers::check_allowed(&url) {
             return Err(e);
         }
-        let pw = self.password().await;
+        let pw = self.password().await?;
         let auth = base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", self.server.username, pw));
         let mut r = self.http.request(method.clone(), url).header("Authorization", format!("Basic {auth}")).header("Accept", "application/json");
         if !query.is_empty() {

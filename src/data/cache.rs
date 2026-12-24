@@ -3,13 +3,13 @@
 //! and clients, so it's sealed with AES-256-GCM under a data key kept in the keyring. It's a cache:
 //! a file that can't be opened is deleted and fetched again.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use base64::Engine;
 use rand::RngCore;
 
+use crate::data::guard::{Secret, keyring};
 use crate::logic::ops::OverviewSnapshot;
 
 const MARK: &[u8] = b"ADCTRL-REST1";
@@ -22,27 +22,23 @@ fn dir() -> PathBuf {
     gtk::glib::user_data_dir().join("adctrl").join("overview")
 }
 
-fn attrs() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("application", crate::app_id()), ("kind", "data-key")])
-}
-
 /// The data key, made once and never replaced.
 async fn key() -> Option<[u8; 32]> {
     let _one_at_a_time = GETTING.lock().await;
     if let Some(k) = *KEY.lock().unwrap() {
         return Some(k);
     }
-    let kr = crate::data::keyring().await.ok()?;
-    let found = kr.search_items(&attrs()).await.ok()?;
-    let k: [u8; 32] = if let Some(item) = found.first() {
-        let s = item.secret().await.ok()?;
-        let raw = base64::engine::general_purpose::STANDARD.decode(&*s).ok()?;
-        raw.try_into().ok()?
-    } else {
-        let mut k = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut k);
-        kr.create_item("AdCtrl data key", &attrs(), base64::engine::general_purpose::STANDARD.encode(k).into_bytes(), true).await.ok()?;
-        k
+    let read = |b: Vec<u8>| <[u8; 32]>::try_from(base64::engine::general_purpose::STANDARD.decode(b).ok()?).ok();
+    let k = match keyring(crate::app_id(), "data-key", Secret::Get).await.ok()? {
+        Some(b) => read(b)?,
+        None => {
+            let mut k = [0u8; 32];
+            rand::thread_rng().fill_bytes(&mut k);
+            let value = base64::engine::general_purpose::STANDARD.encode(k).into_bytes();
+            keyring(crate::app_id(), "data-key", Secret::PutNew { label: "AdCtrl data key".into(), value }).await.ok()?;
+            // Only a key that reads back is used.
+            read(keyring(crate::app_id(), "data-key", Secret::Get).await.ok()??)?
+        }
     };
     *KEY.lock().unwrap() = Some(k);
     Some(k)

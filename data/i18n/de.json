@@ -1,4 +1,9 @@
 {
+"This phone's keyring didn't answer, so nothing was changed. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
+"This phone's keyring isn't answering, so the password of this server can't be read. It's still there. Try again.": "Der Schlüsselbund dieses Telefons antwortet nicht, daher kann das Passwort dieses Servers nicht gelesen werden. Es ist noch da. Versuche es erneut.",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher ist die Sperre noch an. Versuche es erneut.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Was dieses Telefon zum Prüfen deiner PIN aufbewahrt hat, ist weg, daher kann keine PIN mehr geprüft werden. Deine PIN ist nicht falsch. Mit „PIN vergessen?“ fängst du neu an.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher konnte die PIN nicht geprüft werden. Versuche es erneut.",
 "GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-FREI · OHNE TELEMETRIE · ARM64",
 "\"Recently\" means the client's newest 500 queries in the query log. They're only read while this page is open and never stored on the phone.": "„Zuletzt“ meint die neuesten 500 Anfragen des Clients im Abfrageprotokoll. Sie werden nur gelesen, solange diese Seite offen ist, und nie auf dem Handy gespeichert.",
 "\"{id}\" isn't an IP, CIDR, MAC address or ClientID.": "„{id}“ ist weder IP-, CIDR- oder MAC-Adresse noch ClientID.",

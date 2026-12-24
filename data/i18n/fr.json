@@ -1,4 +1,9 @@
 {
+"This phone's keyring didn't answer, so nothing was changed. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, rien n'a donc été modifié. Réessayez.",
+"This phone's keyring isn't answering, so the password of this server can't be read. It's still there. Try again.": "Le trousseau de clés de ce téléphone ne répond pas, le mot de passe de ce serveur ne peut donc pas être lu. Il est toujours là. Réessayez.",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le verrouillage est donc toujours actif. Réessayez.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Ce que ce téléphone gardait pour vérifier votre code a disparu : aucun code ne peut plus être vérifié. Votre code n'est pas faux. « Code PIN oublié ? » permet de recommencer.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le code PIN n'a donc pas pu être vérifié. Réessayez.",
 "GOOGLE-FREE · TELEMETRY-FREE · ARM64": "SANS GOOGLE · SANS TÉLÉMÉTRIE · ARM64",
 "\"Recently\" means the client's newest 500 queries in the query log. They're only read while this page is open and never stored on the phone.": "« Récemment » désigne les 500 requêtes les plus récentes du client dans le journal des requêtes. Elles ne sont lues que pendant que cette page est ouverte et ne sont jamais conservées sur le téléphone.",
 "\"{id}\" isn't an IP, CIDR, MAC address or ClientID.": "« {id} » n’est ni une adresse IP, CIDR ou MAC, ni un ClientID.",

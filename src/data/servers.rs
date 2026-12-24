@@ -11,6 +11,8 @@ use std::sync::{Mutex, RwLock};
 
 use serde::{Deserialize, Serialize};
 
+use super::guard::{self, Secret};
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Server {
@@ -270,39 +272,30 @@ pub fn forget_secrets() {
     *SECRET_CACHE.lock().unwrap() = None;
 }
 
-fn attrs(id: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", crate::app_id().to_string()), ("kind", "password".to_string()), ("server", id.to_string())])
+async fn ask(id: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
+    guard::keyring_of(crate::app_id(), "password", Some(("server", id)), what).await
 }
 
-async fn keyring() -> Option<oo7::Keyring> {
-    let kr = crate::data::keyring().await.ok()?;
-    Some(kr)
+/// What's stored for a server: the password, or a sealed one ("vault1:…"). Err: the keyring didn't answer.
+pub async fn stored_secret(id: &str) -> Result<Option<String>, ()> {
+    Ok(ask(id, Secret::Get).await?.and_then(|b| String::from_utf8(b).ok()))
 }
 
-/// What's stored for a server: the password, or a sealed one ("vault1:…").
-pub async fn stored_secret(id: &str) -> Option<String> {
-    let kr = keyring().await?;
-    let items = kr.search_items(&attrs(id)).await.ok()?;
-    let s = items.first()?.secret().await.ok()?;
-    String::from_utf8(s.to_vec()).ok()
+async fn write_stored(id: &str, name: &str, value: &str) -> bool {
+    ask(id, Secret::Put { label: format!("AdCtrl: {name}"), value: value.as_bytes().to_vec() }).await.is_ok()
 }
 
-async fn write_stored(id: &str, value: &str) -> bool {
-    let Some(kr) = keyring().await else { return false };
-    kr.create_item(&format!("AdCtrl: {}", get(id).map(|s| s.name).unwrap_or_default()), &attrs(id), value.as_bytes().to_vec(), true).await.is_ok()
-}
-
-/// The password, empty while it's sealed and AdCtrl is locked.
-pub async fn password(id: &str) -> String {
+/// The password, empty while it's sealed and AdCtrl is locked. Err: the keyring didn't answer.
+pub async fn password(id: &str) -> Result<String, ()> {
     if let Some(p) = cache_get(id) {
-        return p;
+        return Ok(p);
     }
-    let Some(stored) = stored_secret(id).await else { return String::new() };
+    let Some(stored) = stored_secret(id).await? else { return Ok(String::new()) };
     let plain = if crate::data::lock::is_sealed(&stored) { crate::data::lock::open(&stored).unwrap_or_default() } else { stored };
     if !plain.is_empty() && !crate::data::lock::is_locked() {
         cache_put(id, &plain);
     }
-    plain
+    Ok(plain)
 }
 
 /// Whether passwords are sealed with the app lock: with the lock on, unless background checks are on.
@@ -312,59 +305,70 @@ pub fn seal_policy() -> bool {
 }
 
 /// Saves a password (sealed when the policy says so; never written unsealed when it should be sealed).
-pub async fn save_password(id: &str, pw: &str) {
-    forget_cached(id);
+/// False: it couldn't be saved.
+#[must_use]
+pub async fn save_password(id: &str, name: &str, pw: &str) -> bool {
     if pw.is_empty() {
-        return;
+        return true;
     }
-    let value = if seal_policy() {
-        match crate::data::lock::seal(pw) {
-            Some(v) => v,
-            None => return,
-        }
-    } else {
-        pw.to_string()
-    };
-    write_stored(id, &value).await;
+    let value = if seal_policy() { crate::data::lock::seal(pw) } else { Some(pw.to_string()) };
+    let Some(value) = value else { return false };
+    let ok = write_stored(id, name, &value).await;
+    if ok {
+        forget_cached(id);
+    }
+    ok
 }
 
 pub async fn delete_password(id: &str) {
     forget_cached(id);
-    if let Some(kr) = keyring().await {
-        let _ = kr.delete(&attrs(id)).await;
-    }
+    let _ = ask(id, Secret::Delete).await;
 }
 
-/// The password is sealed and AdCtrl is locked: nothing can sign in to this server right now.
-pub async fn sealed_now(id: &str) -> bool {
+/// The password is sealed and AdCtrl is locked: nothing can sign in to this server right now. Err: the
+/// keyring didn't answer.
+pub async fn sealed_now(id: &str) -> Result<bool, ()> {
     if crate::data::lock::is_open() {
-        return false;
+        return Ok(false);
     }
-    stored_secret(id).await.map(|s| crate::data::lock::is_sealed(&s)).unwrap_or(false)
+    Ok(stored_secret(id).await?.is_some_and(|s| crate::data::lock::is_sealed(&s)))
 }
 
-/// Seals or unseals every saved password to match [seal] (only while unlocked).
-pub async fn apply_sealing(seal: bool) {
+/// Seals or unseals every saved password to match [seal] (only while unlocked). False when one of them
+/// couldn't be read or written: that one is still as it was, so the lock must not go.
+#[must_use]
+pub async fn apply_sealing(seal: bool) -> bool {
+    let mut done = true;
     for s in all() {
-        let Some(stored) = stored_secret(&s.id).await else { continue };
+        let stored = match stored_secret(&s.id).await {
+            Ok(Some(v)) => v,
+            Ok(None) => continue,
+            Err(()) => {
+                done = false;
+                continue;
+            }
+        };
         let sealed = crate::data::lock::is_sealed(&stored);
-        if sealed == seal {
+        if sealed == seal || stored.is_empty() {
             continue;
         }
         let clear = if sealed {
             match crate::data::lock::open(&stored) {
                 Some(c) => c,
-                None => continue,
+                // Sealed by a lock that is gone: nothing opens it any more.
+                None => {
+                    done &= crate::data::lock::is_open();
+                    continue;
+                }
             }
         } else {
             stored
         };
-        if clear.is_empty() {
-            continue;
-        }
         let value = if seal { crate::data::lock::seal(&clear) } else { Some(clear) };
-        if let Some(v) = value {
-            write_stored(&s.id, &v).await;
-        }
+        done &= match value {
+            Some(v) => write_stored(&s.id, &s.name, &v).await && stored_secret(&s.id).await == Ok(Some(v)),
+            None => false,
+        };
     }
+    done
 }

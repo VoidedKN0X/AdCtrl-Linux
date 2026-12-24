@@ -207,6 +207,8 @@ async fn check_one(server: servers::Server, p: prefs::Prefs, prev: state::CheckS
     let now = now_ms();
     let status = match api.status().await {
         Ok(s) => s,
+        // The keyring didn't answer: this says nothing about the server.
+        Err(AghError::Keyring) => return CheckOutcome { post: vec![], cancel: vec![], state: prev },
         Err(e) => {
             let count = prev.unreachable_count + 1;
             let key = format!("{}:unreachable", server.id);
@@ -484,7 +486,7 @@ async fn run_scheduled_pause(id: String, s: state::ScheduledPause) {
         return;
     }
     let sid = id.clone();
-    if rt::run(async move { servers::sealed_now(&sid).await }).await {
+    if rt::run(async move { servers::sealed_now(&sid).await }).await == Ok(true) {
         pause_failed(&id, s, "sealed", true);
         return;
     }
@@ -499,7 +501,7 @@ async fn run_scheduled_pause(id: String, s: state::ScheduledPause) {
             }
             update_hold();
         }
-        Err(AghError::Unreachable) => pause_failed(&id, s, "failed", true),
+        Err(AghError::Unreachable | AghError::Keyring) => pause_failed(&id, s, "failed", true),
         Err(_) => pause_failed(&id, s, "failed", false),
     }
 }
@@ -526,7 +528,7 @@ async fn run_pause_end(id: String, e: state::PauseEnd) {
     let sid = id.clone();
     let srv = server.clone();
     let api = rt::run(async move {
-        if !servers::sealed_now(&sid).await {
+        if servers::sealed_now(&sid).await == Ok(false) {
             Some(AghClient::new(srv, Mode::Timed))
         } else {
             state::read_pause_secret(&sid).await.map(|pw| AghClient::new(srv, Mode::PauseEnd(pw)))

@@ -808,7 +808,7 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
                         let updated = match end {
                             Some(e) => {
                                 // The pause-end job must be able to sign in even when the password is sealed later.
-                                let pw = crate::data::servers::password(&id2).await;
+                                let pw = crate::data::servers::password(&id2).await.map_err(|()| AghError::Keyring)?;
                                 crate::data::state::save_pause_secret(&id2, &pw).await;
                                 let label = gtk::glib::DateTime::from_unix_local(e / 1000).ok().and_then(|d| d.format("%-d %b %H:%M").ok()).map(|s| s.to_string()).unwrap_or_default();
                                 rules::pause_add(&current, &c3, e, &label)

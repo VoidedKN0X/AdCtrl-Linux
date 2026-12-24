@@ -8,6 +8,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use super::guard::{self, Secret};
+
 fn dir() -> PathBuf {
     gtk::glib::user_data_dir().join("adctrl")
 }
@@ -162,8 +164,8 @@ pub fn put_pause_end(id: &str, e: Option<PauseEnd>) {
 
 // ---------- The password copy for ending client pauses (PauseSecrets.kt) ----------
 
-fn secret_attrs(id: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", crate::app_id().to_string()), ("kind", "pause-end".to_string()), ("server", id.to_string())])
+async fn ask(id: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
+    guard::keyring_of(crate::app_id(), "pause-end", Some(("server", id)), what).await
 }
 
 /// Keeps [password] for the pause-end job of [id], while a client pause is active.
@@ -172,19 +174,13 @@ pub async fn save_pause_secret(id: &str, password: &str) {
         clear_pause_secret(id).await;
         return;
     }
-    if let Ok(kr) = crate::data::keyring().await {
-        let _ = kr.create_item("AdCtrl: ending a client pause", &secret_attrs(id), password.as_bytes().to_vec(), true).await;
-    }
+    let _ = ask(id, Secret::Put { label: "AdCtrl: ending a client pause".into(), value: password.as_bytes().to_vec() }).await;
 }
 
 pub async fn read_pause_secret(id: &str) -> Option<String> {
-    let kr = crate::data::keyring().await.ok()?;
-    let s = kr.search_items(&secret_attrs(id)).await.ok()?.first()?.secret().await.ok()?;
-    String::from_utf8(s.to_vec()).ok().filter(|p| !p.is_empty())
+    String::from_utf8(ask(id, Secret::Get).await.ok()??).ok().filter(|p| !p.is_empty())
 }
 
 pub async fn clear_pause_secret(id: &str) {
-    if let Ok(kr) = crate::data::keyring().await {
-        let _ = kr.delete(&secret_attrs(id)).await;
-    }
+    let _ = ask(id, Secret::Delete).await;
 }
