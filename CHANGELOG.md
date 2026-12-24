@@ -4,6 +4,10 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-24)
+
+When the phone's keyring doesn't answer, AdCtrl says so after three seconds instead of waiting for the server, doesn't sign in with an empty password, and goes on by itself as soon as the keyring answers. A PIN that couldn't be checked isn't called wrong and doesn't count as a wrong try, and the app says so when the key behind the PIN is gone. App lock doesn't go off while a saved password can't be read. A wait after wrong PINs goes on while the app is closed and doesn't begin again once it is over. The texts in the app store and the launcher are in Dutch, French and German too.
+
 ## v1.0.17 (2026-12-23)
 
 "Forgot PIN?" now erases everything AdCtrl keeps on this phone (servers, saved statistics, settings) and says exactly what goes, as on Android; cut off halfway, it finishes at the next start.
