@@ -13,6 +13,11 @@ use serde::{Deserialize, Serialize};
 
 use super::guard::Secret;
 
+/// Garbled in a damaged file counts as on: damage doesn't take a protection off. (Missing: from an older version, off.)
+fn on_if_garbled<'d, D: serde::Deserializer<'d>>(d: D) -> Result<bool, D::Error> {
+    Ok(serde_json::Value::deserialize(d)?.as_bool().unwrap_or(true))
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Server {
@@ -26,6 +31,7 @@ pub struct Server {
     /// Plain HTTP allowed (only for addresses on your own network).
     pub allow_http: bool,
     /// Hide every action that changes something, and refuse to send one.
+    #[serde(deserialize_with = "on_if_garbled")]
     pub read_only: bool,
     /// Last seen AdGuard Home version.
     pub version: String,
@@ -54,7 +60,7 @@ impl Server {
     }
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Stored {
     servers: Vec<Server>,
@@ -63,30 +69,41 @@ struct Stored {
 
 static STORE: RwLock<Option<Stored>> = RwLock::new(None);
 
-fn path() -> PathBuf {
+pub fn path() -> PathBuf {
     gtk::glib::user_config_dir().join("adctrl").join("servers.json")
 }
 
 fn with<T>(f: impl FnOnce(&mut Stored) -> T) -> T {
     let mut g = STORE.write().unwrap();
     if g.is_none() {
-        *g = Some(std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default());
+        *g = Some(read_from(&path()));
     }
     f(g.as_mut().unwrap())
 }
 
-fn persist(s: &Stored) {
-    let p = path();
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
+fn read_from(path: &std::path::Path) -> Stored {
+    let mut s: Stored = crate::intact::load(path);
+    // (Of a damaged row there may be too little left to be a server.)
+    s.servers.retain(|x| !x.id.is_empty() && !x.url.is_empty());
+    s
+}
+
+/// Every saved server is in the list: what belongs to one that isn't there may go.
+pub fn complete() -> bool {
+    with(|_| ());
+    crate::intact::complete(&path())
+}
+
+/// [f] on the list, only when the result gets on disk; else false, and [s] is as it was.
+#[must_use]
+fn commit(path: &std::path::Path, s: &mut Stored, f: impl FnOnce(&mut Stored)) -> bool {
+    let mut next = s.clone();
+    f(&mut next);
+    let ok = serde_json::to_vec_pretty(&next).is_ok_and(|j| crate::intact::write(path, &j).is_ok());
+    if ok {
+        *s = next;
     }
-    if let Ok(j) = serde_json::to_vec_pretty(s) {
-        let tmp = p.with_extension("tmp");
-        if std::fs::write(&tmp, j).is_ok() {
-            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
-            let _ = std::fs::rename(tmp, p);
-        }
-    }
+    ok
 }
 
 pub fn all() -> Vec<Server> {
@@ -104,42 +121,54 @@ pub fn active() -> Option<Server> {
     })
 }
 
-pub fn set_active(id: Option<&str>) {
-    with(|s| {
-        s.active = id.map(str::to_string);
-        persist(s);
-    });
+// (Each of these: false when it isn't on disk, and then nothing changed.)
+
+#[must_use]
+pub fn set_active(id: Option<&str>) -> bool {
+    with(|s| commit(&path(), s, |s| s.active = id.map(str::to_string)))
 }
 
-pub fn save(server: &Server) {
+/// Saves [server]; with [show] it becomes the active one.
+#[must_use]
+pub fn save(server: &Server, show: bool) -> bool {
     with(|s| {
-        if let Some(x) = s.servers.iter_mut().find(|x| x.id == server.id) {
-            *x = server.clone();
-        } else {
-            s.servers.push(server.clone());
-        }
-        persist(s);
-    });
+        commit(&path(), s, |s| {
+            match s.servers.iter_mut().find(|x| x.id == server.id) {
+                Some(x) => *x = server.clone(),
+                None => s.servers.push(server.clone()),
+            }
+            if show || s.active.is_none() {
+                s.active = Some(server.id.clone());
+            }
+        })
+    })
 }
 
-pub fn update(id: &str, f: impl FnOnce(&mut Server)) {
+pub fn update(id: &str, f: impl FnOnce(&mut Server)) -> bool {
     with(|s| {
-        if let Some(x) = s.servers.iter_mut().find(|x| x.id == id) {
-            f(x);
-            persist(s);
-        }
-    });
+        commit(&path(), s, |s| {
+            if let Some(x) = s.servers.iter_mut().find(|x| x.id == id) {
+                f(x);
+            }
+        })
+    })
 }
 
-pub fn remove(id: &str) {
-    with(|s| {
-        s.servers.retain(|x| x.id != id);
-        if s.active.as_deref() == Some(id) {
-            s.active = s.servers.first().map(|x| x.id.clone());
-        }
-        persist(s);
+#[must_use]
+pub fn remove(id: &str) -> bool {
+    // (The last sign-in takes what was kept of a damaged list along.)
+    let ok = with(|s| {
+        (s.servers.iter().any(|x| x.id != id) || super::kept_copies::delete(&path())) && commit(&path(), s, |s| {
+            s.servers.retain(|x| x.id != id);
+            if s.active.as_deref() == Some(id) {
+                s.active = s.servers.first().map(|x| x.id.clone());
+            }
+        })
     });
-    forget_cached(id);
+    if ok {
+        forget_cached(id);
+    }
+    ok
 }
 
 pub fn new_id() -> String {
@@ -330,7 +359,7 @@ pub async fn password(id: &str) -> Result<String, ()> {
 /// Whether passwords are sealed with the app lock: with the lock on, unless background checks are on.
 pub fn seal_policy() -> bool {
     let p = crate::data::prefs::load();
-    p.app_lock && !p.polling
+    crate::data::lock::enabled() && !p.polling
 }
 
 /// Saves a password (sealed when the policy says so; never written unsealed when it should be sealed).
@@ -405,7 +434,55 @@ pub async fn apply_sealing(seal: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_garbled_read_only_flag_is_on() {
+        let on = |json: &str| {
+            let d = std::env::temp_dir().join(format!("adctrl-read-only-{}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            let p = d.join("server.json");
+            std::fs::write(&p, json).unwrap();
+            let s: Server = crate::intact::load(&p);
+            let _ = std::fs::remove_dir_all(&d);
+            assert_eq!(s.id, "a");
+            s.read_only
+        };
+        for x in ["\"tr\"", "null", "7", "{}", "true"] {
+            assert!(on(&format!(r#"{{"id":"a","read_only":{x}}}"#)), "{x}");
+        }
+        assert!(!on(r#"{"id":"a","read_only":false}"#) && !on(r#"{"id":"a"}"#));
+    }
+
     use crate::data::fake_keyring::with;
+
+    /// (The build machine is root, whom a folder without write permission doesn't stop: only this thread isn't.)
+    #[test]
+    fn a_server_that_can_not_be_removed_stays() {
+        use std::os::unix::fs::PermissionsExt;
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        let d = std::env::temp_dir().join(format!("adctrl-servers-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("servers.json");
+        std::fs::write(&p, r#"{"servers":[{"id":"a","name":"Home","url":"https://adguard.example.org"},{"id":"","url":"https://x.example.org"},{"id":"b","url":5},9],"active":"a"}"#).unwrap();
+        let mut s = read_from(&p);
+        assert_eq!(s.servers.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a"], "what is left of a damaged row is no server");
+        assert!(commit(&p, &mut s, |_| {}));
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+        std::thread::scope(|t| {
+            t.spawn(|| {
+                unsafe { setfsuid(65534) };
+                assert!(std::fs::write(d.join("x"), "x").is_err(), "nothing can be written here");
+                assert!(!commit(&p, &mut s, |s| s.servers.clear()));
+            });
+        });
+        assert_eq!((s.servers.len(), read_from(&p).servers.len()), (1, 1), "here and on disk");
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(commit(&p, &mut s, |s| s.servers.clear()));
+        assert!(read_from(&p).servers.is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn asking_ends_with_the_question() {

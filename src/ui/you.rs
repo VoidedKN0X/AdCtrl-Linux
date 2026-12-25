@@ -81,7 +81,9 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         g.add(&nav_row(t("Servers"), Some(t("Switch, add or remove AdGuard Home servers")), Some("network-server-symbolic"), move || w.push(&crate::ui::server_pages::servers(&w))));
         let (w, id) = (win.clone(), s.id.clone());
         g.add(&switch_row(t("Read-only mode"), Some(t("Hide every action that changes something on this server, and refuse to send one")), Some("view-reveal-symbolic"), s.read_only, move |on| {
-            crate::data::servers::update(&id, |x| x.read_only = on);
+            if !crate::data::servers::update(&id, |x| x.read_only = on) {
+                w.toast(t("This couldn't be saved. Is this phone's storage full?"));
+            }
             let w2 = w.clone();
             gtk::glib::idle_add_local_once(move || w2.show_main());
         }));

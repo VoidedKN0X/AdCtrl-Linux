@@ -53,6 +53,9 @@ pub fn page(win: &Window, existing: Option<Server>, first: bool) -> adw::Navigat
         form_box.append(&tile);
         form_box.append(&label(t("Add your AdGuard Home"), &["title-1"]));
         form_box.append(&label(t("Enter the address you open AdGuard Home's web interface on, and the username and password you sign in with there."), &["dim-label"]));
+        if let Some(why) = crate::ui::backup_whole::why_empty(&crate::data::servers::path(), false) {
+            form_box.append(&label(why, &["error"]));
+        }
     }
     let fields = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     let address = adw::EntryRow::builder().title(t("Address")).text(existing.as_ref().map(|s| s.url.as_str()).unwrap_or("")).input_purpose(gtk::InputPurpose::Url).build();
@@ -336,8 +339,10 @@ fn connected(win: &Window, fm: &Rc<Form>, server: Server, secret: String, status
                 w2.toast(t("This phone's keyring didn't answer, so nothing was changed. Try again."));
                 return;
             }
-            servers::save(&s2);
-            servers::set_active(Some(&s2.id));
+            if !servers::save(&s2, true) {
+                w2.toast(t("This couldn't be saved. Is this phone's storage full?"));
+                return;
+            }
             servers::end_setup();
             let _ = first;
             w2.show_main();

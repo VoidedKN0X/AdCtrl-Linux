@@ -5,6 +5,7 @@
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use crate::ui::backup_whole;
 use crate::data::{backup, lock, prefs};
 use crate::i18n::{f, plural, t};
 use crate::rt;
@@ -64,21 +65,21 @@ fn build(win: &Window, col: &gtk::Box) {
     }));
     col.append(&g);
 
-    let footer = if p.app_lock && p.polling {
+    let footer = if crate::data::lock::enabled() && p.polling {
         t("Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.")
     } else {
         t("AdCtrl has no analytics or tracking. It only talks to your own AdGuard Home servers.")
     };
     let g = group(Some(t("Privacy and security")), Some(footer));
     let w = win.clone();
-    g.add(&switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening AdCtrl. While locked, your server passwords stay encrypted with the PIN and nothing is sent to your servers, unless you turned on background checks")), Some("system-lock-screen-symbolic"), p.app_lock, move |on| {
+    g.add(&switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening AdCtrl. While locked, your server passwords stay encrypted with the PIN and nothing is sent to your servers, unless you turned on background checks")), Some("system-lock-screen-symbolic"), crate::data::lock::enabled(), move |on| {
         if on {
             crate::ui::lock::enable(&w);
         } else {
             crate::ui::lock::disable(&w);
         }
     }));
-    if p.app_lock {
+    if crate::data::lock::enabled() {
         let w = win.clone();
         g.add(&nav_row(t("Change app PIN"), Some(&f("At least {n} digits, separate from your phone's PIN", &[("n", &lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || crate::ui::lock::change(&w)));
         let fp = switch_row(t("Unlock with fingerprint"), Some(t("Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), p.app_lock_fingerprint, {
@@ -287,6 +288,16 @@ fn build_notifications(win: &Window, col: &gtk::Box) {
 
 // ---------- Export and import ----------
 
+/// What the file is made of, each with what is said when some of it couldn't be read.
+fn made_of() -> [(std::path::PathBuf, &'static str); 2] {
+    [(crate::data::prefs::path(), t("Settings: some are back to what they were at the start. Check them.")), (crate::data::servers::path(), t("Servers: some may be missing. Add them again."))]
+}
+
+/// False, with the reason shown, while something of it can't be opened.
+fn can(win: &Window, title: &str) -> bool {
+    backup_whole::can(win.widget(), title, &made_of(), false)
+}
+
 fn backup_group(win: &Window) -> adw::PreferencesGroup {
     let g = group(Some(t("Export and import")), Some(t("The file holds AdCtrl's settings and your servers' names, addresses and usernames. Passwords, the app lock and trusted certificates are never in it, and an import never switches on plain HTTP.")));
     let w = win.clone();
@@ -306,6 +317,9 @@ fn json_filter() -> gio::ListStore {
 }
 
 fn export(win: &Window) {
+    if !can(win, t("No file was written")) {
+        return;
+    }
     let date = glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d").ok()).map(|s| s.to_string()).unwrap_or_default();
     let d = gtk::FileDialog::builder().initial_name(format!("adctrl-settings-{date}.json")).filters(&json_filter()).build();
     let w = win.clone();
@@ -313,13 +327,22 @@ fn export(win: &Window) {
     d.save(Some(win.widget()), gio::Cancellable::NONE, move |r| {
         let Ok(file) = r else { return };
         let text = backup::encode(&backup::current());
+        if !can(&w, t("No file was written")) {
+            return;
+        }
         let ok = file.path().map(|p| std::fs::write(p, text).is_ok()).unwrap_or(false);
+        if ok && backup_whole::said_missing(w.widget(), &made_of()) {
+            return;
+        }
         w.toast(if ok { t("Settings exported") } else { t("Couldn't write the file") });
     });
 }
 
 /// Picks a settings file, shows what it would change and applies it after a confirmation.
 pub fn import(win: &Window) {
+    if !can(win, t("Nothing was restored")) {
+        return;
+    }
     let d = gtk::FileDialog::builder().filters(&json_filter()).build();
     let w = win.clone();
     lock::expect_return();
@@ -346,11 +369,11 @@ pub fn import(win: &Window) {
         lines.push(t("The app lock, saved passwords, trusted certificates and servers you already have don't change. Background checks stay as they are.").into());
         let w2 = w.clone();
         confirm(w.widget(), t("Import these settings?"), &lines.join("\n\n"), t("Import settings"), false, move || {
-            let n = backup::apply(&b, &plan.to_add);
+            let (n, failed) = backup::apply(&b, &plan.to_add);
             let p = prefs::load();
             crate::theme::apply(&p.theme);
             crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
-            w2.toast(&if n > 0 { f("Settings imported. Servers added: {count}. Enter each one's password under Servers.", &[("count", &n)]) } else { t("Settings imported").into() });
+            w2.toast(&if failed { t("This couldn't be saved. Is this phone's storage full?").into() } else if n > 0 { f("Settings imported. Servers added: {count}. Enter each one's password under Servers.", &[("count", &n)]) } else { t("Settings imported").into() });
             if n > 0 {
                 w2.show_main();
             }

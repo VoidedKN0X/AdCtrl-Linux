@@ -43,7 +43,11 @@ mod api;
 mod bg;
 mod ntfyctrl;
 mod data;
+mod haptic;
 mod i18n;
+// (Shared by the Ctrl apps: not every app uses all of it.)
+#[allow(dead_code)]
+mod intact;
 mod logic;
 mod rt;
 mod theme;
@@ -67,43 +71,46 @@ pub fn test_mode() -> bool {
 
 /// A light tick through feedbackd (Phosh's haptics), like Android's haptic feedback.
 pub fn haptic(event: &'static str) {
-    thread_local! {
-        static FEEDBACK: std::cell::RefCell<Option<gio::DBusProxy>> = const { std::cell::RefCell::new(None) };
-    }
-    let have = FEEDBACK.with(|f| f.borrow().clone());
-    let send = move |p: &gio::DBusProxy| {
-        let hints = glib::VariantDict::new(None).end();
-        p.call("TriggerFeedback", Some(&(app_id(), event, hints, -1i32).to_variant()), gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
-    };
-    match have {
-        Some(p) => send(&p),
-        None => {
-            gio::DBusProxy::for_bus(gio::BusType::Session, gio::DBusProxyFlags::DO_NOT_LOAD_PROPERTIES | gio::DBusProxyFlags::DO_NOT_CONNECT_SIGNALS, None, "org.sigxcpu.Feedback", "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", gio::Cancellable::NONE, move |r| {
-                if let Ok(p) = r {
-                    send(&p);
-                    FEEDBACK.with(|f| f.replace(Some(p)));
-                }
-            });
+    crate::haptic::haptic(crate::app_id(), event);
+}
+
+/// What the keyring said about the app lock.
+pub fn lock_settled(s: data::lock::Settled) {
+    use data::lock::Settled;
+    match (s, ui::window::Window::current()) {
+        (Settled::Nothing, _) => {}
+        (Settled::TurnedOn, Some(w)) => {
+            if !ui::lock::answered(&w) {
+                w.show_lock();
+            }
         }
+        (Settled::TurnedOn, None) => data::lock::lock(),
+        (Settled::Open, Some(w)) => {
+            ui::lock::answered(&w);
+            // (The lock's file may have turned out to be damaged only now.)
+            if data::lock::lost() {
+                ui::window::tell_unreadable(w.widget());
+            }
+        }
+        (Settled::Open, None) => {}
     }
 }
 
 fn main() -> glib::ExitCode {
     data::guard::harden_process();
     let _ = rt::rt();
+    // How the lock's file is, before anything is written.
+    data::lock::init();
     // "Forgot PIN?": what it started is finished before anything shows.
     data::reset::finish();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
     // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
     std::thread::spawn(|| {
-        if data::lock::reconcile() {
-            gtk::glib::MainContext::default().invoke(|| {
-                match ui::window::Window::current() {
-                    Some(w) => w.show_lock(),
-                    None => data::lock::lock(),
-                }
-            });
-        }
+        let settled = data::lock::reconcile();
+        gtk::glib::MainContext::default().invoke(move || {
+            data::prefs::repair();
+            lock_settled(settled);
+        });
     });
     gio::resources_register_include!("adctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();

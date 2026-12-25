@@ -54,13 +54,18 @@ fn build_servers(win: &Window, col: &gtk::Box) {
         if Some(&s.id) != active.as_ref() {
             let (w, id) = (win.clone(), s.id.clone());
             g.add(&action_row(t("Switch to this server"), None, Some("adctrl-swap-symbolic"), move || {
-                servers::set_active(Some(&id));
-                w.show_main();
+                if servers::set_active(Some(&id)) {
+                    w.show_main();
+                } else {
+                    w.toast(t("This couldn't be saved. Is this phone's storage full?"));
+                }
             }));
         }
         let (w, id, c) = (win.clone(), s.id.clone(), col.clone());
         g.add(&switch_row(t("Read-only mode"), Some(t("Hide every action that changes something on this server, and refuse to send one")), Some("view-reveal-symbolic"), s.read_only, move |on| {
-            servers::update(&id, |x| x.read_only = on);
+            if !servers::update(&id, |x| x.read_only = on) {
+                w.toast(t("This couldn't be saved. Is this phone's storage full?"));
+            }
             build_servers(&w, &c);
         }));
         let (w, s2) = (win.clone(), s.clone());
@@ -70,7 +75,15 @@ fn build_servers(win: &Window, col: &gtk::Box) {
             let (w2, s3, c2) = (w.clone(), s2.clone(), c.clone());
             confirm(w.widget(), &f("Remove {server}?", &[("server", &s2.name)]), t("AdCtrl forgets this server and deletes its saved password from the phone. Nothing changes on the server itself."), t("Remove"), true, move || {
                 let id = s3.id.clone();
-                servers::remove(&id);
+                if !servers::remove(&id) {
+                    w2.toast(t("This couldn't be saved. Is this phone's storage full?"));
+                    return;
+                }
+                if servers::all().is_empty() {
+                    // The last one is gone: so are the copies of files that couldn't be read.
+                    crate::intact::forget(&crate::data::state::dir());
+                    servers::path().parent().map(crate::intact::forget);
+                }
                 crate::data::cache::forget(&id);
                 crate::data::state::forget_server(&id);
                 crate::bg::withdraw_server(&id);

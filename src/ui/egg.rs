@@ -29,7 +29,7 @@ struct Bit {
 
 /// Plays an egg over [win]: [kind], with [text] in a small bubble at the top if given.
 pub fn fire(win: &Window, text: Option<&str>, kind: Kind) {
-    crate::haptic("button-pressed");
+    crate::haptic(crate::haptic::FIRM);
     let layer = win.layer().clone();
     let root = gtk::Overlay::builder().can_target(false).can_focus(false).build();
     let area = gtk::DrawingArea::builder().hexpand(true).vexpand(true).can_target(false).build();

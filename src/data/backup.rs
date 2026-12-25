@@ -142,8 +142,8 @@ pub fn plan(b: &SettingsBackup) -> ImportPlan {
     ImportPlan { to_add: new, already_here: here }
 }
 
-/// Applies a settings file; returns how many servers were added.
-pub fn apply(b: &SettingsBackup, add: &[BackupServer]) -> usize {
+/// Applies a settings file; returns how many servers were added, and whether one couldn't be saved.
+pub fn apply(b: &SettingsBackup, add: &[BackupServer]) -> (usize, bool) {
     let s = &b.settings;
     crate::data::prefs::update(|p| {
         if let Some(t) = s.theme.as_deref().and_then(theme_from_file) {
@@ -168,7 +168,7 @@ pub fn apply(b: &SettingsBackup, add: &[BackupServer]) -> usize {
             p.pause_limit_minutes = l;
         }
     });
-    let mut added = 0;
+    let (mut added, mut failed) = (0, false);
     for item in add {
         let Ok(base) = crate::data::servers::parse_address(&item.url) else { continue };
         let host = reqwest::Url::parse(&base).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
@@ -182,11 +182,11 @@ pub fn apply(b: &SettingsBackup, add: &[BackupServer]) -> usize {
             read_only: item.read_only,
             version: String::new(),
         };
-        crate::data::servers::save(&s);
-        if crate::data::servers::active().is_none() {
-            crate::data::servers::set_active(Some(&s.id));
+        if crate::data::servers::save(&s, false) {
+            added += 1;
+        } else {
+            failed = true;
         }
-        added += 1;
     }
-    added
+    (added, failed)
 }

@@ -475,8 +475,11 @@ fn pause_failed(id: &str, s: state::ScheduledPause, result: &str, retry: bool) {
 
 async fn run_scheduled_pause(id: String, s: state::ScheduledPause) {
     let Some(server) = servers::get(&id) else {
-        state::put_scheduled(&id, None);
-        update_hold();
+        // (Not when the list of servers couldn't be read whole: it may still be one of yours.)
+        if servers::complete() {
+            state::put_scheduled(&id, None);
+            update_hold();
+        }
         return;
     };
     let now = now_ms();
@@ -521,8 +524,11 @@ pub fn pauses_changed(id: &str, next_end: Option<i64>) {
 
 async fn run_pause_end(id: String, e: state::PauseEnd) {
     let Some(server) = servers::get(&id) else {
-        state::put_pause_end(&id, None);
-        update_hold();
+        // (Not when the list of servers couldn't be read whole: it may still be one of yours.)
+        if servers::complete() {
+            state::put_pause_end(&id, None);
+            update_hold();
+        }
         return;
     };
     let sid = id.clone();

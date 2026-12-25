@@ -91,13 +91,24 @@ pub fn finish() {
         return;
     }
     // (The settings say whether there is a lock, so they go with it.)
-    let _ = std::fs::remove_file(gtk::glib::user_config_dir().join("adctrl").join("settings.json"));
+    let config = gtk::glib::user_config_dir().join("adctrl");
+    let _ = std::fs::remove_file(config.join("settings.json"));
+    crate::intact::forget(&config);
+    crate::intact::forget(&dir());
     test_kill("unlocked");
     let _ = std::fs::remove_file(&marker);
     sync_dir(&dir());
     if !marker.exists() {
         // Nothing read before this is left in memory.
         restart(std::env::args_os().skip(1));
+    }
+}
+
+/// The settings stay until the lock is gone, so before that: can they go at all? False: they couldn't.
+fn can_go(file: &Path) -> bool {
+    match std::fs::read(file) {
+        Ok(b) => crate::intact::write(file, &b).is_ok(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
     }
 }
 
@@ -142,7 +153,8 @@ fn erase() -> bool {
     // Passwords are in the keyring itself, so the lock stays when it doesn't answer.
     let mut ok = crate::rt::rt().block_on(forget_items());
     ok &= empty(&gtk::glib::user_config_dir().join("adctrl"), &["settings.json"]);
-    ok &= empty(&gtk::glib::user_data_dir().join("adctrl"), &["lock.json", MARKER]);
+    ok &= can_go(&gtk::glib::user_config_dir().join("adctrl").join("settings.json"));
+    ok &= empty(&gtk::glib::user_data_dir().join("adctrl"), &["lock.json", "lock.json.copy", "lock.json.tries", "lock.json.writer", MARKER]);
     ok &= empty(&gtk::glib::user_cache_dir().join("adctrl"), &[]);
     ok
 }

@@ -5,7 +5,12 @@ pub mod cache;
 #[cfg(test)]
 pub mod fake_keyring;
 pub mod guard;
+pub mod kept_copies;
 pub mod lock;
+// (Shared as well.)
+#[allow(dead_code)]
+pub mod lockstate;
+pub(crate) use crate::intact;
 pub mod prefs;
 pub mod reset;
 pub mod servers;

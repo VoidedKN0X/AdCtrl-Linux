@@ -5,6 +5,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::data::lock;
+use crate::intact::{self, State};
+
 pub const EVENTS: [&str; 5] = ["PROTECTION_OFF", "PAUSED_LONG", "UNREACHABLE", "LISTS_FAILING", "UPDATE"];
 pub const INTERVALS: [u32; 4] = [15, 30, 60, 120];
 pub const PAUSE_LIMITS: [u32; 6] = [15, 30, 60, 120, 240, 480];
@@ -32,7 +35,9 @@ pub struct Prefs {
     // Queries
     pub queries_live: bool,
     // Privacy and security
-    pub app_lock: bool,
+    /// Whether the lock is on is in lock.json since 1.0.21 (lockstate.rs). Written here as well, for an
+    /// older version that may be installed again. None: these settings don't say.
+    pub app_lock: Option<bool>,
     pub app_lock_fingerprint: bool,
     pub lock_timeout: i64,
     pub lock_changes: bool,
@@ -63,7 +68,7 @@ impl Default for Prefs {
             reduce_transparency: false,
             live_countdown: true,
             queries_live: true,
-            app_lock: false,
+            app_lock: None,
             app_lock_fingerprint: false,
             lock_timeout: 0,
             lock_changes: false,
@@ -87,12 +92,12 @@ impl Prefs {
     }
 }
 
-fn path() -> PathBuf {
+pub fn path() -> PathBuf {
     gtk::glib::user_config_dir().join("adctrl").join("settings.json")
 }
 
 pub fn load() -> Prefs {
-    let mut p: Prefs = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut p: Prefs = intact::load(&path());
     if !INTERVALS.contains(&p.interval_minutes) {
         p.interval_minutes = 15;
     }
@@ -105,17 +110,31 @@ pub fn load() -> Prefs {
     p
 }
 
-pub fn save(p: &Prefs) {
-    let path = path();
-    if let Some(d) = path.parent() {
-        let _ = std::fs::create_dir_all(d);
+/// The app lock's switch as versions before 1.0.21 kept it here, and how the settings were found.
+pub fn lock_switch() -> (bool, State) {
+    let (p, state) = intact::load_checked::<Prefs>(&path());
+    match p.app_lock {
+        Some(on) => (on, state),
+        None => (false, if state.suspect() { state } else { State::Missing }),
     }
+}
+
+/// Settings that could only partly be read are written again (the file as it was is kept, intact.rs).
+pub fn repair() {
+    if lock_switch().1 == State::Damaged {
+        // (Settings that are back at their start don't take a protection off.)
+        update(|p| p.lock_changes |= lock::enabled());
+    }
+}
+
+pub fn save(p: &Prefs) {
+    // While it isn't known whether the lock is on, the switch can't be written either.
+    if lock::asking() {
+        return;
+    }
+    let p = &Prefs { app_lock: Some(lock::enabled()), ..p.clone() };
     if let Ok(j) = serde_json::to_vec_pretty(p) {
-        let tmp = path.with_extension("tmp");
-        if std::fs::write(&tmp, j).is_ok() {
-            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
-            let _ = std::fs::rename(tmp, path);
-        }
+        let _ = intact::write(&path(), &j);
     }
     set_autostart(crate::bg::wanted() && !crate::ntfyctrl::in_use());
 }

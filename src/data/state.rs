@@ -10,21 +10,17 @@ use serde::{Deserialize, Serialize};
 
 use super::guard::{self, Secret};
 
-fn dir() -> PathBuf {
+pub fn dir() -> PathBuf {
     gtk::glib::user_data_dir().join("adctrl")
 }
 
-fn read<T: for<'a> Deserialize<'a> + Default>(name: &str) -> T {
-    std::fs::read(dir().join(name)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+fn read<T: for<'a> Deserialize<'a> + Serialize + Default>(name: &str) -> T {
+    crate::intact::load(&dir().join(name))
 }
 
 fn write<T: Serialize>(name: &str, v: &T) {
-    let _ = std::fs::create_dir_all(dir());
-    let p = dir().join(name);
-    let tmp = p.with_extension("tmp");
-    if std::fs::write(&tmp, serde_json::to_vec_pretty(v).unwrap_or_default()).is_ok() {
-        let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
-        let _ = std::fs::rename(tmp, p);
+    if let Ok(j) = serde_json::to_vec_pretty(v) {
+        let _ = crate::intact::write(&dir().join(name), &j);
     }
 }
 
@@ -86,7 +82,16 @@ pub struct ScheduledPause {
 }
 
 pub fn scheduled() -> HashMap<String, ScheduledPause> {
-    read("scheduled.json")
+    let (mut all, state) = crate::intact::load_checked::<HashMap<String, ScheduledPause>>(&dir().join("scheduled.json"));
+    if state.suspect() {
+        // A pause that lost its time or length would switch the protection off at another moment.
+        all.retain(|_, s| whole(s));
+    }
+    all
+}
+
+fn whole(s: &ScheduledPause) -> bool {
+    s.duration_ms > 0 && s.next_at_ms > 0 && next_start(s.minute_of_day, s.next_at_ms - 60_000) == s.next_at_ms
 }
 
 pub fn scheduled_for(id: &str) -> Option<ScheduledPause> {
@@ -183,4 +188,19 @@ pub async fn read_pause_secret(id: &str) -> Option<String> {
 
 pub async fn clear_pause_secret(id: &str) {
     let _ = ask(id, Secret::Delete).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_planned_pause_with_parts_missing() {
+        let next = next_start(7 * 60 + 30, 1_800_000_000_000);
+        let s = ScheduledPause { minute_of_day: 7 * 60 + 30, duration_ms: 60_000, daily: true, next_at_ms: next, ..Default::default() };
+        assert!(whole(&s));
+        assert!(!whole(&ScheduledPause { minute_of_day: 0, ..s.clone() }));
+        assert!(!whole(&ScheduledPause { next_at_ms: 0, ..s.clone() }));
+        assert!(!whole(&ScheduledPause { duration_ms: 0, ..s }));
+    }
 }

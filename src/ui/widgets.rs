@@ -133,7 +133,7 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
     r.connect_active_notify(move |r| {
         if r.widget_name() != "quiet" {
             // The phone ticks (on) or clicks (off), like CtrlSwitch.
-            crate::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+            crate::haptic(if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
             on(r.is_active());
         }
     });
