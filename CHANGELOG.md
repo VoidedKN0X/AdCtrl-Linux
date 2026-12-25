@@ -4,6 +4,10 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-25)
+
+a damaged settings or server file no longer counts as an empty one: AdCtrl says what it couldn't read and keeps that file. The app lock stays on when its file is damaged, and so does read-only mode. Adding, switching or removing a server, read-only mode and an import say so when they couldn't be saved. A planned pause whose saved time or length is damaged is no longer carried out. The PIN keys stay in place when the message above them changes. **New:** short vibrations in the same places as on Android; they follow the phone's feedback setting. Checked on a Fairphone 6 with test servers; nobody has felt the vibrations yet.
+
 ## v1.0.20 (2026-12-24)
 
 the app lock now covers everything of AdCtrl, open dialogs included. After unlocking, what was open and typed is still there.
