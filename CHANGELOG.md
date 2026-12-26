@@ -4,6 +4,10 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.22 (2026-12-26)
+
+When a changed address or sign-in can't be saved, AdCtrl puts the old password back; before, the new password stayed with the old address. With damaged settings, "Confirm changes" stays on while the app lock is on. When a change went out and no answer came, AdCtrl no longer says that it can't reach the server, but that it isn't known whether it was done, also when you change several servers at once. A scheduled pause and the end of a client's pause are still tried again later: doing those twice changes nothing. When something can't be saved, for example because the phone's storage is full, AdCtrl says so. Saving settings to a file no longer cuts an older file short when the phone's storage is full. Turning on "Unlock with fingerprint" asks for your PIN first. Leaving the PIN page in Settings while the PIN is being checked no longer turns anything on or off afterwards. Checked with a stand-in server and a stand-in fingerprint reader on the phone; a real AdGuard Home server and a real finger haven't been tried.
+
 ## v1.0.21 (2026-12-25)
 
 a damaged settings or server file no longer counts as an empty one: AdCtrl says what it couldn't read and keeps that file. The app lock stays on when its file is damaged, and so does read-only mode. Adding, switching or removing a server, read-only mode and an import say so when they couldn't be saved. A planned pause whose saved time or length is damaged is no longer carried out. The PIN keys stay in place when the message above them changes. **New:** short vibrations in the same places as on Android; they follow the phone's feedback setting. Checked on a Fairphone 6 with test servers; nobody has felt the vibrations yet.
