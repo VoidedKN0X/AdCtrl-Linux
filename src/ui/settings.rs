@@ -170,7 +170,7 @@ pub fn notifications(win: &Window) -> adw::NavigationPage {
     let weak = col.downgrade();
     glib::timeout_add_seconds_local(5, move || {
         let Some(c) = weak.upgrade() else { return glib::ControlFlow::Break };
-        if c.is_mapped() && c.focus_child().is_none() {
+        if c.is_mapped() && c.focus_child().is_none() && !pressed() {
             clear(&c);
             build_notifications(&w, &c);
         }

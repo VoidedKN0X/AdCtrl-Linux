@@ -13,6 +13,7 @@ pub mod lock;
 pub mod lockstate;
 pub(crate) use crate::intact;
 pub mod prefs;
+pub mod refused;
 pub mod reset;
 pub mod save_as;
 pub mod servers;

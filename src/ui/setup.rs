@@ -234,6 +234,7 @@ fn do_connect(win: &Window, fm: &Rc<Form>) {
         allow_http: !is_https && fm.http.is_active(),
         read_only: fm.existing.as_ref().map(|s| s.read_only).unwrap_or(false),
         version: String::new(),
+        sign_in: String::new(),
     };
     fm.error.set_label("");
     fm.spinner.set_visible(true);
@@ -331,6 +332,7 @@ fn connected(win: &Window, fm: &Rc<Form>, server: Server, secret: String, status
         if s.id.is_empty() {
             s.id = servers::new_id();
         }
+        s.sign_in = servers::new_id();
         let (w2, s2, pw) = (w.clone(), s.clone(), secret.clone());
         rt::spawn_local(async move {
             let (id, name) = (s2.id.clone(), s2.name.clone());

@@ -35,6 +35,8 @@ pub struct Server {
     pub read_only: bool,
     /// Last seen AdGuard Home version.
     pub version: String,
+    /// A new random number with every sign-in that is saved: what a refusal is kept for (refused.rs). Nothing of the password.
+    pub sign_in: String,
 }
 
 impl Server {
@@ -444,6 +446,7 @@ pub async fn delete_password(id: &str) {
 
 async fn delete_stored(id: &str) {
     forget_cached(id);
+    super::refused::forget(id);
     let _ = ask(id, Secret::Delete).await;
 }
 

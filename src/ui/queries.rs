@@ -119,6 +119,17 @@ struct View {
     live_btn: gtk::Button,
     held: Cell<bool>,
     typing: Cell<u32>,
+    /// [render_all] and [render_status], once no finger is on the page.
+    redraw: RefCell<Option<Rc<dyn Fn()>>>,
+    restatus: RefCell<Option<Rc<dyn Fn()>>>,
+}
+
+/// Runs one of the two for something that wasn't a tap here.
+fn soon(f: &RefCell<Option<Rc<dyn Fn()>>>) {
+    let f = f.borrow().clone();
+    if let Some(f) = f {
+        f();
+    }
 }
 
 pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
@@ -156,7 +167,20 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     ov.append(&scroller);
     ov.set_vexpand(true);
     outer.append(&ov);
-    let v = Rc::new(View { win: win.clone(), entry, chips: chips_box, list, status, scroller, end, live_btn, held: Cell::new(false), typing: Cell::new(0) });
+    let v = Rc::new(View { win: win.clone(), entry, chips: chips_box, list, status, scroller, end, live_btn, held: Cell::new(false), typing: Cell::new(0), redraw: RefCell::new(None), restatus: RefCell::new(None) });
+    {
+        let (a, b) = (Rc::downgrade(&v), Rc::downgrade(&v));
+        v.redraw.replace(Some(gently(Rc::new(move || {
+            if let Some(v) = a.upgrade() {
+                render_all(&v);
+            }
+        }))));
+        v.restatus.replace(Some(gently(Rc::new(move || {
+            if let Some(v) = b.upgrade() {
+                render_status(&v);
+            }
+        }))));
+    }
     {
         let w = win.clone();
         check.connect_clicked(move |_| w.push(&check_host_page(&w, String::new(), String::new())));
@@ -260,7 +284,7 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             if STATE.with(|s| s.borrow().error.is_some() && !s.borrow().loading) {
                 reload(&v3);
             } else {
-                render_status(&v3);
+                soon(&v3.restatus);
             }
         });
         let v3 = v.clone();
@@ -430,7 +454,7 @@ fn reload(v: &Rc<View>) {
         return;
     }
     STATE.with(|s| s.borrow_mut().loading = true);
-    render_status(v);
+    soon(&v.restatus);
     let search = STATE.with(|s| s.borrow().search.clone());
     let v = v.clone();
     rt::spawn_local(async move {
@@ -467,7 +491,7 @@ fn reload(v: &Rc<View>) {
                 }
             }
         });
-        render_all(&v);
+        soon(&v.redraw);
         // For checking screens on a device: ADCTRL_OPEN=detail|rule opens the first query.
         if let Ok(o) = crate::hook!("ADCTRL_OPEN") {
             let first = STATE.with(|s| s.borrow().items.first().cloned());
@@ -534,7 +558,7 @@ fn poll(v: &Rc<View>) {
             (fresh, gap)
         });
         if gap {
-            render_all(&v);
+            soon(&v.redraw);
         } else if !fresh.is_empty() {
             let names = STATE.with(|s| s.borrow().names.clone());
             for (i, item) in fresh.iter().enumerate() {
@@ -544,7 +568,7 @@ fn poll(v: &Rc<View>) {
             while let Some(r) = v.list.row_at_index(count) {
                 v.list.remove(&r);
             }
-            render_status(&v);
+            soon(&v.restatus);
         }
     });
 }

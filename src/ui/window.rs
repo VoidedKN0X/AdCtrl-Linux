@@ -49,6 +49,8 @@ thread_local! {
 
 impl Window {
     pub fn new(app: &adw::Application) -> Self {
+        // (Each saved sign-in may go out once more.)
+        crate::data::refused::start_anew();
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
@@ -56,6 +58,7 @@ impl Window {
         layer.set_child(Some(&toasts));
         let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
         crate::ui::cover::install(&win, &layer);
+        crate::ui::widgets::watch_press(&win);
         crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|w| {
             if crate::bg::wanted() {

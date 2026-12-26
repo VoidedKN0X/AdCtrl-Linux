@@ -3,7 +3,8 @@
 //! refused is not sent again by itself: not by a tab, a timer, a background check or a planned pause. "Retry" (or a new start)
 //! asks once more. And after a pause one request goes ahead (the status): the others follow when it was accepted.
 //!
-//! Kept in memory only, and no password: a number made of the sign-in with a key that is new at every start.
+//! Kept in memory only, and no password: a number made of the sign-in with a key that is new at every start. What the checks
+//! without a window need at their next start is in data/refused.rs.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
@@ -96,6 +97,8 @@ impl SignIn {
 
 /// "Retry": the next request for this server goes out, also with a sign-in that was refused.
 pub fn ask_again(server: &crate::data::servers::Server) {
+    crate::data::refused::forget(&server.id);
+    crate::data::refused::forget(&format!("{}:pause-end", server.id));
     if let Some(m) = SEEN.lock().unwrap().as_mut() {
         for e in m.values_mut().filter(|e| e.url == server.url && e.username == server.username) {
             (e.refused, e.answered) = (None, None);

@@ -181,6 +181,7 @@ pub fn apply(b: &SettingsBackup, add: &[BackupServer]) -> (usize, bool) {
             allow_http: false,
             read_only: item.read_only,
             version: String::new(),
+            sign_in: crate::data::servers::new_id(),
         };
         if crate::data::servers::save(&s, false) {
             added += 1;

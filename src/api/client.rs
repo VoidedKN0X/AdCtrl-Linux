@@ -19,6 +19,7 @@ use super::error::AghError;
 use super::models::ServerStatus;
 use super::signin::SignIn;
 use super::AghVersion;
+use crate::data::refused;
 use crate::data::servers::Server;
 
 /// How the client signs in, and what it may do.
@@ -208,6 +209,10 @@ impl AghClient {
             return Err(e);
         }
         let is_status = path == "status";
+        // Without a tap: not what the server refused, also when that was in a process before this one.
+        if !matches!(self.mode, Mode::Ui | Mode::Setup(_)) && refused::is(&self.mark(), &self.sign_in()) {
+            return Err(AghError::Unauthorized);
+        }
         let (pw, ahead) = loop {
             let pw = self.password(write).await?;
             if matches!(self.mode, Mode::Setup(_)) {
@@ -241,10 +246,30 @@ impl AghClient {
     #[allow(clippy::too_many_arguments)]
     async fn send(&self, method: reqwest::Method, url: reqwest::Url, is_status: bool, query: &[(&str, String)], body: Option<Value>, write: bool, pw: &str, ahead: bool) -> Result<Value, AghError> {
         let r = self.send_as_is(method, url, query, body, write, pw).await;
-        match SignIn::new(&self.server.url, &self.server.username, pw).note(r.as_ref().err().cloned(), is_status, ahead) {
+        let said = SignIn::new(&self.server.url, &self.server.username, pw).note(r.as_ref().err().cloned(), is_status, ahead);
+        // (A blocked address isn't kept: that ends by itself, and the password may be right.)
+        if matches!(said, Some(AghError::Unauthorized)) && !matches!(self.mode, Mode::Setup(_)) {
+            refused::remember(&self.mark(), &self.sign_in());
+        } else if r.is_ok() && refused::is(&self.mark(), &self.sign_in()) {
+            refused::forget(&self.mark());
+        }
+        match said {
             Some(e) => Err(e),
             None => r,
         }
+    }
+
+    /// Whose refusal it is: the job that ends a pause has its own copy of the password.
+    fn mark(&self) -> String {
+        match self.mode {
+            Mode::PauseEnd(_) => format!("{}:pause-end", self.server.id),
+            _ => self.server.id.clone(),
+        }
+    }
+
+    /// What a refusal holds for. (Not what the keyring has: without the app lock that is the password itself.)
+    fn sign_in(&self) -> String {
+        format!("{}\n{}\n{}", self.server.sign_in, self.server.url, self.server.username)
     }
 
     async fn send_as_is(&self, method: reqwest::Method, url: reqwest::Url, query: &[(&str, String)], body: Option<Value>, write: bool, pw: &str) -> Result<Value, AghError> {
@@ -264,8 +289,11 @@ impl AghClient {
         let resp = r.send().await.map_err(failed)?;
         let code = resp.status().as_u16();
         let location = resp.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_string);
+        let asks = resp.headers().contains_key("www-authenticate");
         let text = resp.text().await.map_err(failed)?;
         match code {
+            // AdGuard Home's own has neither: this is a proxy or VPN page in between, and says nothing about the password.
+            401 if asks || text.trim_start().starts_with('<') => return Err(AghError::NotAdGuard),
             401 => return Err(AghError::Unauthorized),
             403 => return Err(AghError::Forbidden(detail_of(&text))),
             300..=399 => {
@@ -380,7 +408,13 @@ mod tests {
         assert_eq!(old.status().await.err(), Some(AghError::Unauthorized));
         assert_eq!(old.get_value("stats", &[]).await.err(), Some(AghError::Unauthorized));
         assert_eq!(count(), ["status"]);
+        // Kept for a check without a window, also when nothing of this is in memory any more.
+        assert!(refused::is(&old.mark(), &old.sign_in()) && !refused::is(&srv.id, &old.sign_in()));
+        // A sign-in saved after it is another one, also with the same name.
+        let newer = AghClient::new(Server { sign_in: "2".into(), ..srv.clone() }, Mode::PauseEnd("new".into()));
+        assert!(!refused::is(&newer.mark(), &newer.sign_in()));
         // Another password is another sign-in; the refused one stays refused.
+        refused::forget(&old.mark());
         right.store(true, Ordering::SeqCst);
         assert!(api("new").get_value("stats", &[]).await.is_ok());
         assert_eq!(count(), ["status", "stats"]);
@@ -412,6 +446,14 @@ mod tests {
             assert!(of(&url).get_value("clients", &[]).await.is_ok());
         }
         assert_eq!(*asked.lock().unwrap(), ["status", "stats", "status", "clients", "stats", "status", "clients"]);
+        // A proxy or VPN page in between wants a sign-in of its own: that isn't AdGuard Home refusing this one, and isn't kept.
+        let (url, asked) = server(0, |_| "401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"door\"");
+        crate::data::servers::begin_setup(&url, true);
+        for _ in 0..2 {
+            assert_eq!(of(&url).status().await.err(), Some(AghError::NotAdGuard));
+        }
+        assert!(!refused::is(&of(&url).mark(), &of(&url).sign_in()));
+        assert_eq!(*asked.lock().unwrap(), ["status", "status"]);
         // A server error says nothing about the sign-in.
         let (url, asked) = server(0, |_| "500 Internal Server Error");
         crate::data::servers::begin_setup(&url, true);

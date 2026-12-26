@@ -135,14 +135,17 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     {
         let (b, w) = (banner.clone(), win.clone());
         let weak = outer.downgrade();
-        win.on_connection(move |c| {
+        let banner = crate::ui::widgets::gently(Rc::new(move || {
+            clear(&b);
+            if let Some(e) = &w.connection().error {
+                b.append(&crate::ui::overview::connection_banner(&w, e));
+            }
+        }));
+        win.on_connection(move |_| {
             if weak.upgrade().is_none() {
                 return false;
             }
-            clear(&b);
-            if let Some(e) = &c.error {
-                b.append(&crate::ui::overview::connection_banner(&w, e));
-            }
+            banner();
             true
         });
     }

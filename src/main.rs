@@ -102,6 +102,7 @@ fn main() -> glib::ExitCode {
     let _ = rt::rt();
     // How the lock's file is, before anything is written.
     data::lock::init();
+    data::refused::keep_in(data::state::dir().join("refused"));
     // "Forgot PIN?": what it started is finished before anything shows.
     data::reset::finish();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start

@@ -84,6 +84,8 @@ pub fn button(b: &gtk::Button) {
         if let Some(l) = w.downcast_ref::<gtk::Label>() {
             l.set_wrap(true);
             l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            // (Without this a button that is tall enough for two lines breaks words that fit on one, at normal text too.)
+            l.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
         }
         let mut c = w.first_child();
         while let Some(x) = c {

@@ -81,6 +81,17 @@ struct View {
     /// How many points the hero chart had, so it only draws itself in when that changes.
     shown_points: Cell<usize>,
     rendered_for: Cell<i64>,
+    /// [render] and [render_banner], once no finger is on the page.
+    redraw: RefCell<Option<Rc<dyn Fn()>>>,
+    rebanner: RefCell<Option<Rc<dyn Fn()>>>,
+}
+
+/// Draws the page anew for something that wasn't a tap here: an answer, or the time.
+fn redraw(v: &View) {
+    let f = v.redraw.borrow().clone();
+    if let Some(f) = f {
+        f();
+    }
 }
 
 pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_space: &gtk::Box) -> gtk::Widget {
@@ -100,7 +111,20 @@ pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_sp
         let sc = sc.clone();
         glib::timeout_add_local_once(std::time::Duration::from_millis(2500), move || sc.vadjustment().set_value(y));
     }
-    let v = Rc::new(View { win: win.clone(), banner, content, live: RefCell::new(vec![]), subtitle: subtitle.clone(), shown_share: Cell::new(-1.0), shown_points: Cell::new(0), rendered_for: Cell::new(0) });
+    let v = Rc::new(View { win: win.clone(), banner, content, live: RefCell::new(vec![]), subtitle: subtitle.clone(), shown_share: Cell::new(-1.0), shown_points: Cell::new(0), rendered_for: Cell::new(0), redraw: RefCell::new(None), rebanner: RefCell::new(None) });
+    {
+        let (a, b) = (Rc::downgrade(&v), Rc::downgrade(&v));
+        v.redraw.replace(Some(gently(Rc::new(move || {
+            if let Some(v) = a.upgrade() {
+                render(&v);
+            }
+        }))));
+        v.rebanner.replace(Some(gently(Rc::new(move || {
+            if let Some(v) = b.upgrade() {
+                render_banner(&v);
+            }
+        }))));
+    }
     // Switching servers shows that server's last known state, then refreshes.
     let server = win.server();
     let sid = server.as_ref().map(|s| s.id.clone()).unwrap_or_default();
@@ -162,7 +186,10 @@ pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_sp
             } else {
                 v2.subtitle.add_css_class("offline");
             }
-            render_banner(&v2);
+            let banner = v2.rebanner.borrow().clone();
+            if let Some(f) = banner {
+                f();
+            }
             true
         });
         let v2 = v.clone();
@@ -224,7 +251,7 @@ fn refresh(v: &Rc<View>, force: bool) {
     glib::timeout_add_local_once(std::time::Duration::from_secs(3), move || {
         if STATE.with(|s| s.borrow().loading) && crate::data::servers::asking_keyring() {
             v2.win.report_error(&AghError::Keyring);
-            render(&v2);
+            redraw(&v2);
         }
     });
     rt::spawn_local(async move {
@@ -274,7 +301,7 @@ fn refresh(v: &Rc<View>, force: bool) {
                 });
             }
         }
-        render(&v);
+        redraw(&v);
     });
 }
 
@@ -325,7 +352,7 @@ fn refresh_status(v: &Rc<View>) {
             });
             let name = v.win.server().map(|s| s.name);
             crate::bg::live_countdown(name.as_deref().filter(|_| pu > 0), pu);
-            render(&v);
+            redraw(&v);
         }
     });
 }

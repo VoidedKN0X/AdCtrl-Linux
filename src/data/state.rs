@@ -179,6 +179,7 @@ pub async fn save_pause_secret(id: &str, password: &str) {
         clear_pause_secret(id).await;
         return;
     }
+    super::refused::forget(&format!("{id}:pause-end"));
     let _ = ask(id, Secret::Put { label: "AdCtrl: ending a client pause".into(), value: password.as_bytes().to_vec() }).await;
 }
 
@@ -187,6 +188,7 @@ pub async fn read_pause_secret(id: &str) -> Option<String> {
 }
 
 pub async fn clear_pause_secret(id: &str) {
+    super::refused::forget(&format!("{id}:pause-end"));
     let _ = ask(id, Secret::Delete).await;
 }
 

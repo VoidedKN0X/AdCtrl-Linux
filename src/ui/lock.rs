@@ -113,6 +113,9 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
         let b = gtk::Button::builder().label(*d).css_classes(["pin-key", "flat"]).build();
         if *d == "⌫" {
             b.set_tooltip_text(Some(t("Delete")));
+            // (Its name for a screen reader. Without the first line the button goes on pointing to its sign.)
+            b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+            b.update_property(&[gtk::accessible::Property::Label(t("Delete"))]);
         }
         let (p2, d2) = (p.clone(), d.to_string());
         b.connect_clicked(move |_| {
@@ -470,12 +473,14 @@ impl Drop for Stay {
 fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, verify_only: bool, finish: Rc<dyn Fn(String, u32) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool>>>>) {
     // 0 = current PIN, 1 = new PIN, 2 = repeat
     let step = Rc::new(Cell::new(if verify_current { 0 } else { 1 }));
+    // How often the app had been locked when the current PIN was checked.
+    let known = Rc::new(Cell::new(0));
     let first = Rc::new(RefCell::new(String::new()));
     let pad_cell: Rc<RefCell<Option<Rc<Pad>>>> = Rc::new(RefCell::new(None));
     let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
     let intro2 = intro.clone();
     let submit: Rc<dyn Fn(String)> = {
-        let (step, first, pc, pgc, w, finish) = (step.clone(), first.clone(), pad_cell.clone(), page_cell.clone(), win.clone(), finish.clone());
+        let (step, first, known, pc, pgc, w, finish) = (step.clone(), first.clone(), known.clone(), pad_cell.clone(), page_cell.clone(), win.clone(), finish.clone());
         Rc::new(move |pin: String| {
             let Some(p) = pc.borrow().clone() else { return };
             let close = {
@@ -512,12 +517,20 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                     });
                 }
             };
+            // Locked since the current PIN was checked (a finger may have opened it again): that one is asked first once more.
+            if verify_current && step.get() > 0 && lock::locks() != known.get() {
+                first.borrow_mut().clear();
+                step.set(0);
+                p.clear();
+                return p.set_message(t("Enter your current PIN"), false);
+            }
             match step.get() {
                 0 => {
                     p.set_enabled(false);
                     let (p2, step, intro, do_finish) = (p.clone(), step.clone(), intro2.clone(), do_finish.clone());
                     let (pgc, w) = (pgc.clone(), w.clone());
                     let at = lock::locks();
+                    known.set(at);
                     rt::spawn_local(async move {
                         let r = rt::run(lock::confirm_with_pin(pin.clone(), at)).await;
                         p2.set_enabled(true);
