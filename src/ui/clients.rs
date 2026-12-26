@@ -18,6 +18,8 @@ use crate::ui::{fmt, window::Window};
 
 thread_local! {
     static DATA: RefCell<Option<(String, ClientsData)>> = const { RefCell::new(None) };
+    /// Why the last load of this server failed, for a page that has nothing to show.
+    static FAILED: RefCell<Option<(String, AghError)>> = const { RefCell::new(None) };
 }
 
 fn cached(win: &Window) -> Option<ClientsData> {
@@ -30,11 +32,23 @@ async fn load(win: &Window) -> Result<ClientsData, AghError> {
     let id = api.server.id.clone();
     let r = rt::run(ops::load_clients(api)).await;
     if let Ok(c) = &r {
+        FAILED.with(|f| f.replace(None));
         DATA.with(|d| d.replace(Some((id, c.clone()))));
+        win.check_again();
     } else if let Err(e) = &r {
+        FAILED.with(|f| f.replace(Some((id, e.clone()))));
         win.report_error(e);
     }
     r
+}
+
+/// Nothing to show yet: the wait, or why the load failed.
+fn nothing_yet(win: &Window) -> gtk::Widget {
+    let id = win.server().map(|s| s.id);
+    match FAILED.with(|f| f.borrow().as_ref().filter(|(s, _)| Some(s) == id.as_ref()).map(|(_, e)| e.clone())) {
+        Some(e) => empty("dialog-error-symbolic", t("Couldn't load this"), &win.error_text(&e)).upcast(),
+        None => spinner().upcast(),
+    }
 }
 
 pub fn source_label(s: &str) -> Option<String> {
@@ -150,7 +164,7 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             clear(&col);
             clear(&chips_box);
             let Some(d) = cached(&w) else {
-                col.append(&spinner());
+                col.append(&nothing_yet(&w));
                 return;
             };
             let all = items(&d);
@@ -214,15 +228,23 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     r();
     {
         let (w, r3) = (win.clone(), r.clone());
+        win.on_back(&outer, move || {
+            if FAILED.with(|f| f.borrow().is_some()) {
+                let (w2, r4) = (w.clone(), r3.clone());
+                rt::spawn_local(async move {
+                    let _ = load(&w2).await;
+                    r4();
+                });
+            }
+        });
+    }
+    {
+        let (w, r3) = (win.clone(), r.clone());
         outer.connect_map(move |_| {
             let (w2, r4) = (w.clone(), r3.clone());
             rt::spawn_local(async move {
-                let res = load(&w2).await;
-                if let Err(e) = res {
-                    if cached(&w2).is_none() {
-                        w2.toast_error(&e);
-                    }
-                }
+                // (A failed load is said on the page.)
+                let _ = load(&w2).await;
                 r4();
             });
         });
@@ -354,7 +376,7 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
 fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state: &Rc<RefCell<(String, bool)>>, again: Rc<dyn Fn()>) {
     clear(col);
     let Some(d) = cached(win) else {
-        col.append(&spinner());
+        col.append(&nothing_yet(win));
         return;
     };
     let (mut key, mut persistent) = state.borrow().clone();
@@ -808,9 +830,9 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
                         let updated = match end {
                             Some(e) => {
                                 // The pause-end job must be able to sign in even when the password is sealed later.
-                                let pw = crate::data::servers::password(&id2).await.map_err(|()| AghError::Keyring)?;
+                                let pw = api.password(true).await?;
                                 crate::data::state::save_pause_secret(&id2, &pw).await;
-                                let label = gtk::glib::DateTime::from_unix_local(e / 1000).ok().and_then(|d| d.format("%-d %b %H:%M").ok()).map(|s| s.to_string()).unwrap_or_default();
+                                let label = gtk::glib::DateTime::from_unix_local(e / 1000).ok().map(|d| crate::i18n::format_date(&d, "%-d %b %H:%M")).unwrap_or_default();
                                 rules::pause_add(&current, &c3, e, &label)
                             }
                             None => rules::pause_remove(&current, &c3),

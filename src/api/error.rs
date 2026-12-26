@@ -15,6 +15,11 @@ pub enum AghError {
     PinMismatch,
     /// 401: wrong username or password.
     Unauthorized,
+    /// The saved password can't be opened any more, though the keyring answered and AdCtrl is unlocked. Nothing was sent: an empty
+    /// password would count as a wrong one on the server.
+    PasswordDamaged,
+    /// 403 or 429 to the status itself, with its wording: the sign-in is wrong (older versions), or the address is blocked for a while.
+    SignInRefused(Option<String>),
     /// 403, with AdGuard Home's own wording.
     Forbidden(Option<String>),
     /// The address answered, but not like AdGuard Home's API.
@@ -75,6 +80,8 @@ impl AghError {
             AghError::UntrustedCertificate => f("The certificate of {host} isn't trusted.", &[("host", &host)]),
             AghError::PinMismatch => f("{host} presents a different certificate from the one you trusted. AdCtrl stopped connecting to protect your password.", &[("host", &host)]),
             AghError::Unauthorized => t("Wrong username or password. After several wrong passwords (5 by default), AdGuard Home blocks sign-ins from your address for a while (15 minutes by default), even with the right password.").into(),
+            AghError::SignInRefused(_) => t("AdGuard Home refuses this sign-in. The username or password is wrong, or it blocks your address for a while after several wrong ones (15 minutes by default). AdCtrl doesn't keep trying: wait, then try again.").into(),
+            AghError::PasswordDamaged => t("The saved sign-in for this server can't be read any more. Enter it again.").into(),
             AghError::Forbidden(_) => t("AdGuard Home refused this request.").into(),
             AghError::NotAdGuard => f("{host} answered, but not like AdGuard Home. Check the address and port: it's the one you open AdGuard Home's web interface on.", &[("host", &host)]),
             AghError::Redirect(None) => f("{host} answered with a redirect. AdCtrl never follows redirects, so enter the address AdGuard Home actually runs on (often its https:// address).", &[("host", &host)]),
@@ -89,7 +96,7 @@ impl AghError {
             AghError::Server(code, _) => f("AdGuard Home returned an error ({code}).", &[("code", code)]),
         };
         let detail = match self {
-            AghError::Forbidden(d) | AghError::Server(_, d) => d.clone(),
+            AghError::Forbidden(d) | AghError::SignInRefused(d) | AghError::Server(_, d) => d.clone(),
             _ => None,
         };
         match detail.as_deref().and_then(clean_detail) {

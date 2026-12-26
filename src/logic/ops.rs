@@ -37,14 +37,14 @@ pub fn now_ms() -> i64 {
 
 /// Reloads everything. [check_version] also asks AdGuard Home's version check (forced with [force]).
 pub async fn refresh_overview(api: AghClient, range_ms: i64, force: bool, check_version: bool, prev: Option<VersionInfo>) -> Result<OverviewSnapshot, AghError> {
-    let (status, config, dns, dhcp, filtering) = tokio::join!(
-        api.status(),
+    // The status alone first: a sign-in that isn't right any more is tried once, not five times at once.
+    let status = api.status().await?;
+    let (config, dns, dhcp, filtering) = tokio::join!(
         api.get::<StatsConfig>("stats/config", &[]),
         api.get::<DnsInfo>("dns_info", &[]),
         api.get::<DhcpStatus>("dhcp/status", &[]),
         api.get::<FilteringStatus>("filtering/status", &[]),
     );
-    let status = status?;
     let config = config?;
     let version = AghVersion::parse(&status.version);
     let range = if !version.stats_recent() || (config.interval > 0 && config.interval < range_ms) { 0 } else { range_ms };

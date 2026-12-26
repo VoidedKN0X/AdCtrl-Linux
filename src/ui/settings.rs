@@ -104,15 +104,15 @@ fn build(win: &Window, col: &gtk::Box) {
                     rt::spawn_local(async { rt::run(lock::disable_fingerprint()).await });
                     return;
                 }
-                let (w2, at) = (w.clone(), lock::locks());
-                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move || {
+                let w2 = w.clone();
+                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move |at| {
                     if lock::locks() != at {
                         return;
                     }
                     let w = w2.clone();
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = lock::verify_fingerprint_since(at).await && rt::run(lock::enable_fingerprint()).await;
+                        let ok = crate::ui::lock::turn_on_fingerprint(&w, at).await;
                         if lock::locks() != at {
                             return;
                         }
@@ -132,7 +132,7 @@ fn build(win: &Window, col: &gtk::Box) {
             let fp2 = fp.clone();
             let on = p.app_lock_fingerprint;
             rt::spawn_local(async move {
-                if !lock::fingerprint_available().await && !on {
+                if !crate::data::fprint::available().await && !on {
                     fp2.set_subtitle(t("Set up a fingerprint on this phone first"));
                     fp2.set_sensitive(false);
                 }
@@ -197,7 +197,7 @@ fn build_notifications(win: &Window, col: &gtk::Box) {
         crate::bg::update_hold();
         // Passwords are sealed with the app lock only while background checks are off.
         if lock::is_open() {
-            rt::rt().spawn(crate::data::servers::apply_sealing(crate::data::servers::seal_policy()));
+            rt::rt().spawn(crate::data::servers::seal_again());
         }
         rebuild(&w, &c);
     }));
@@ -225,6 +225,7 @@ fn build_notifications(win: &Window, col: &gtk::Box) {
     }
     let w = win.clone();
     g.add(&action_row(t("Check now"), None, Some("view-refresh-symbolic"), move || {
+        crate::data::servers::all().iter().for_each(crate::api::signin::ask_again);
         crate::bg::check_now();
         w.toast(t("Checking your servers…"));
     }));

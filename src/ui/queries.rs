@@ -256,6 +256,14 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             glib::ControlFlow::Continue
         });
         let v3 = v.clone();
+        win.on_back(&outer, move || {
+            if STATE.with(|s| s.borrow().error.is_some() && !s.borrow().loading) {
+                reload(&v3);
+            } else {
+                render_status(&v3);
+            }
+        });
+        let v3 = v.clone();
         outer.connect_map(move |_| {
             if STATE.with(|s| s.borrow().updated_at == 0) {
                 reload(&v3);
@@ -496,6 +504,7 @@ fn poll(v: &Rc<View>) {
             return;
         }
         let Ok(page) = r else { return };
+        v.win.check_again();
         let (fresh, gap) = STATE.with(|s| {
             let mut s = s.borrow_mut();
             let known: std::collections::HashSet<String> = s.items.iter().map(|i| i.key()).collect();

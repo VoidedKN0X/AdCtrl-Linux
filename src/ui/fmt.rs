@@ -29,12 +29,12 @@ pub fn query_time(raw: &str) -> String {
     let Some(d) = local(ms) else { return raw.to_string() };
     let today = DateTime::now_local().ok().map(|n| (n.year(), n.day_of_year())) == Some((d.year(), d.day_of_year()));
     let fmt = if today { "%H:%M:%S" } else { "%e %b %Y, %H:%M" };
-    d.format(fmt).map(|s| s.trim().to_string()).unwrap_or_else(|_| raw.to_string())
+    crate::i18n::format_date(&d, fmt).trim().to_string()
 }
 
 /// "21 Oct 2026".
 pub fn date(ms: i64) -> String {
-    local(ms).and_then(|d| d.format("%e %b %Y").ok()).map(|s| s.trim().to_string()).unwrap_or_default()
+    local(ms).map(|d| crate::i18n::format_date(&d, "%e %b %Y").trim().to_string()).unwrap_or_default()
 }
 
 /// "5 minutes ago", "in 3 hours".

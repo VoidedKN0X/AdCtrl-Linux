@@ -900,5 +900,8 @@
 "What you saved before couldn't be read, so this list is empty. What couldn't be read was not deleted.": "Ce que vous aviez enregistré n'a pas pu être lu, cette liste est donc vide. Ce qui n'a pas pu être lu n'a pas été supprimé.",
 "What you saved before can't be opened right now. Nothing was deleted. Close the app and open it again.": "Ce que vous aviez enregistré ne peut pas être ouvert pour l'instant. Rien n'a été supprimé. Fermez l'appli et rouvrez-la.",
 "They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ils sont chiffrés, et le trousseau de ce téléphone ne répond pas. Ils reviennent dès qu'il répond. Rien n'a été supprimé.",
-"{host} gave no answer, so it isn't known whether this was done. Refresh and look first.": "{host} n’a pas répondu, on ne sait donc pas si cela a été fait. Actualisez et regardez d’abord."
+"{host} gave no answer, so it isn't known whether this was done. Refresh and look first.": "{host} n’a pas répondu, on ne sait donc pas si cela a été fait. Actualisez et regardez d’abord.",
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Une empreinte a été ajoutée ou supprimée. Déverrouillez avec votre code PIN, puis réactivez le déverrouillage par empreinte.",
+"The saved sign-in for this server can't be read any more. Enter it again.": "La connexion enregistrée pour ce serveur ne peut plus être lue. Saisissez-la à nouveau.",
+"AdGuard Home refuses this sign-in. The username or password is wrong, or it blocks your address for a while after several wrong ones (15 minutes by default). AdCtrl doesn't keep trying: wait, then try again.": "AdGuard Home refuse cette connexion. Le nom d’utilisateur ou le mot de passe est incorrect, ou votre adresse est bloquée un moment après plusieurs essais erronés (15 minutes par défaut). AdCtrl ne continue pas d’essayer : attendez, puis réessayez."
 }

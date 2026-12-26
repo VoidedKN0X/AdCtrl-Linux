@@ -4,6 +4,7 @@
 pub mod client;
 pub mod error;
 pub mod models;
+pub mod signin;
 pub mod tls;
 pub mod version;
 

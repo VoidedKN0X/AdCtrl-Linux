@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use super::error::AghError;
 use super::models::ServerStatus;
+use super::signin::SignIn;
 use super::AghVersion;
 use crate::data::servers::Server;
 
@@ -174,10 +175,21 @@ impl AghClient {
         Ok(u)
     }
 
-    async fn password(&self) -> Result<String, AghError> {
-        match &self.mode {
-            Mode::Setup(p) | Mode::PauseEnd(p) => Ok(p.clone()),
-            _ => crate::data::servers::password(&self.server.id).await.map_err(|()| AghError::Keyring),
+    /// The password to sign in with. When AdCtrl locks in between, nothing is sent: reading on screen waits for the unlock, a
+    /// change has to be made (and confirmed) again.
+    pub async fn password(&self, write: bool) -> Result<String, AghError> {
+        use crate::data::servers::{NotSent, password_to_send};
+        loop {
+            match &self.mode {
+                Mode::Setup(p) | Mode::PauseEnd(p) => return Ok(p.clone()),
+                mode => match password_to_send(&self.server.id).await {
+                    Ok(p) => return Ok(p),
+                    Err(NotSent::Keyring) => return Err(AghError::Keyring),
+                    Err(NotSent::Damaged) => return Err(AghError::PasswordDamaged),
+                    Err(NotSent::Locked) if write || !matches!(mode, Mode::Ui) => return Err(AghError::Cancelled),
+                    Err(NotSent::Locked) => crate::data::lock::wait_unlocked().await,
+                },
+            }
         }
     }
 
@@ -195,7 +207,47 @@ impl AghClient {
         if let Some(e) = crate::data::servers::check_allowed(&url) {
             return Err(e);
         }
-        let pw = self.password().await?;
+        let is_status = path == "status";
+        let (pw, ahead) = loop {
+            let pw = self.password(write).await?;
+            if matches!(self.mode, Mode::Setup(_)) {
+                break (pw, None);
+            }
+            // A sign-in the server refused isn't sent again, and after a pause one request goes ahead (signin.rs).
+            let s = SignIn::new(&self.server.url, &self.server.username, &pw);
+            let mut ahead = s.turn().await?;
+            if ahead.is_some() && !is_status {
+                self.send(reqwest::Method::GET, self.url("status")?, true, &[], None, false, &pw, true).await.or_else(|e| match e {
+                    AghError::Server(..) | AghError::Redirect(_) | AghError::NotAdGuard => Ok(Value::Null),
+                    e => Err(e),
+                })?;
+                ahead = None;
+            }
+            // (Locked while waiting: as in password().)
+            if matches!(self.mode, Mode::Ui) && crate::data::lock::is_locked() {
+                if write {
+                    return Err(AghError::Cancelled);
+                }
+                drop(ahead);
+                crate::data::lock::wait_unlocked().await;
+                continue;
+            }
+            break (pw, ahead);
+        };
+        self.send(method, url, is_status, query, body, write, &pw, ahead.is_some()).await
+    }
+
+    /// Sends one request and notes what the server says to the sign-in.
+    #[allow(clippy::too_many_arguments)]
+    async fn send(&self, method: reqwest::Method, url: reqwest::Url, is_status: bool, query: &[(&str, String)], body: Option<Value>, write: bool, pw: &str, ahead: bool) -> Result<Value, AghError> {
+        let r = self.send_as_is(method, url, query, body, write, pw).await;
+        match SignIn::new(&self.server.url, &self.server.username, pw).note(r.as_ref().err().cloned(), is_status, ahead) {
+            Some(e) => Err(e),
+            None => r,
+        }
+    }
+
+    async fn send_as_is(&self, method: reqwest::Method, url: reqwest::Url, query: &[(&str, String)], body: Option<Value>, write: bool, pw: &str) -> Result<Value, AghError> {
         let auth = base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", self.server.username, pw));
         let mut r = self.http.request(method.clone(), url).header("Authorization", format!("Basic {auth}")).header("Accept", "application/json");
         if !query.is_empty() {
@@ -275,8 +327,109 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
 
+    /// (One address at a time may be asked without being saved.)
+    static ALONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    /// A server that answers every request with what `say` gives for its path, after `ms`; and the paths it was asked for.
+    fn server(ms: u64, say: impl Fn(&str) -> &'static str + Send + Sync + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (url, asked, say) = (format!("http://{}", l.local_addr().unwrap()), Arc::new(Mutex::new(vec![])), Arc::new(say));
+        let list = asked.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let (list, say) = (list.clone(), say.clone());
+                std::thread::spawn(move || {
+                    let (mut all, mut b) = (Vec::<u8>::new(), [0u8; 4096]);
+                    while !all.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match c.read(&mut b) {
+                            Ok(k @ 1..) => all.extend(&b[..k]),
+                            _ => return,
+                        }
+                    }
+                    let path = String::from_utf8_lossy(&all).split(' ').nth(1).unwrap_or_default().replace("/control/", "");
+                    list.lock().unwrap().push(path.clone());
+                    std::thread::sleep(Duration::from_millis(ms));
+                    let said = say(&path);
+                    let _ = c.write_all(format!("HTTP/1.1 {said}\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{{\"version\":\"v0.108\"}}").as_bytes());
+                });
+            }
+        });
+        (url, asked)
+    }
+
+    #[tokio::test]
+    async fn a_refused_sign_in_is_not_sent_again_by_itself() {
+        use std::sync::atomic::AtomicBool;
+        let _alone = ALONE.lock().await;
+        let right = Arc::new(AtomicBool::new(false));
+        let r2 = right.clone();
+        let (url, asked) = server(80, move |_| if r2.load(Ordering::SeqCst) { "200 OK" } else { "401 Unauthorized" });
+        let srv = Server { url: url.clone(), username: "admin".into(), allow_http: true, ..Default::default() };
+        crate::data::servers::begin_setup(&url, true);
+        let api = |pw: &str| AghClient::new(srv.clone(), Mode::PauseEnd(pw.into()));
+        let count = || std::mem::take(&mut *asked.lock().unwrap());
+        // Five at once, twice: one request, the status, and all of them know.
+        let old = api("old");
+        for n in [1, 0] {
+            let (a, b, c, d, e) = tokio::join!(old.get_value("stats", &[]), old.status(), old.get_value("clients", &[]), old.post_read("version.json", None), old.get_value("dns_info", &[]));
+            assert_eq!([a.err(), b.err(), c.err(), d.err(), e.err()], [const { Some(AghError::Unauthorized) }; 5]);
+            assert_eq!(count(), vec!["status"; n]);
+        }
+        // "Retry": one more, still refused.
+        super::super::signin::ask_again(&srv);
+        assert_eq!(old.status().await.err(), Some(AghError::Unauthorized));
+        assert_eq!(old.get_value("stats", &[]).await.err(), Some(AghError::Unauthorized));
+        assert_eq!(count(), ["status"]);
+        // Another password is another sign-in; the refused one stays refused.
+        right.store(true, Ordering::SeqCst);
+        assert!(api("new").get_value("stats", &[]).await.is_ok());
+        assert_eq!(count(), ["status", "stats"]);
+        assert_eq!(old.get_value("stats", &[]).await.err(), Some(AghError::Unauthorized));
+        assert!(count().is_empty());
+        // Accepted once more (also by setting the server up again with it): everything goes out, without asking first.
+        assert!(AghClient::new(srv.clone(), Mode::Setup("old".into())).status().await.is_ok());
+        assert!(old.get_value("stats", &[]).await.is_ok() && old.get_value("clients", &[]).await.is_ok());
+        assert_eq!(count(), ["status", "stats", "clients"]);
+        crate::data::servers::end_setup();
+    }
+
+    #[tokio::test]
+    async fn blocked_and_unreachable_servers_are_asked_once() {
+        let _alone = ALONE.lock().await;
+        // The address is blocked: 403 to everything.
+        let (url, asked) = server(0, |_| "403 Forbidden");
+        let of = |url: &str| AghClient::new(Server { url: url.into(), allow_http: true, ..Default::default() }, Mode::PauseEnd("x".into()));
+        crate::data::servers::begin_setup(&url, true);
+        for _ in 0..3 {
+            assert!(matches!(of(&url).get_value("stats", &[]).await, Err(AghError::SignInRefused(_))));
+        }
+        assert_eq!(*asked.lock().unwrap(), ["status"]);
+        // Only one path is refused (by a proxy): the rest goes on.
+        let (url, asked) = server(0, |p| if p == "stats" { "403 Forbidden" } else { "200 OK" });
+        crate::data::servers::begin_setup(&url, true);
+        for _ in 0..2 {
+            assert!(matches!(of(&url).get_value("stats", &[]).await, Err(AghError::Forbidden(_))));
+            assert!(of(&url).get_value("clients", &[]).await.is_ok());
+        }
+        assert_eq!(*asked.lock().unwrap(), ["status", "stats", "status", "clients", "stats", "status", "clients"]);
+        // A server error says nothing about the sign-in.
+        let (url, asked) = server(0, |_| "500 Internal Server Error");
+        crate::data::servers::begin_setup(&url, true);
+        assert!(matches!(of(&url).get_value("stats", &[]).await, Err(AghError::Server(500, _))));
+        assert_eq!(*asked.lock().unwrap(), ["status", "stats"]);
+        // Nobody there: those who waited for the first don't try too, a later one does.
+        let url = format!("http://{}", std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
+        crate::data::servers::begin_setup(&url, true);
+        let api = of(&url);
+        let (a, b) = tokio::join!(api.status(), api.get_value("stats", &[]));
+        assert_eq!((a.err(), b.err()), (Some(AghError::Unreachable), Some(AghError::Unreachable)));
+        assert_eq!(api.get_value("stats", &[]).await, Err(AghError::Unreachable));
+        crate::data::servers::end_setup();
+    }
+
     #[tokio::test]
     async fn a_change_without_an_answer_is_unknown_and_goes_out_once() {
+        let _alone = ALONE.lock().await;
         // (Nothing at all, and an answer that breaks off.)
         for answer in ["", "HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n{\"version\""] {
             let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

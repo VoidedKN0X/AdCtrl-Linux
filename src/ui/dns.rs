@@ -152,6 +152,7 @@ async fn load_dns(win: &Window, col: &gtk::Box) {
             col.append(&empty("dialog-error-symbolic", t("Couldn't load the DNS settings"), &win.error_text(&e)));
             let (w, c) = (win.clone(), col.clone());
             col.append(&flat(t("Retry"), move |_| {
+                w.ask_again();
                 let (w2, c2) = (w.clone(), c.clone());
                 rt::spawn_local(async move { load_dns(&w2, &c2).await });
             }));
@@ -349,6 +350,7 @@ async fn load_logs(win: &Window, col: &gtk::Box) {
             col.append(&empty("dialog-error-symbolic", t("Couldn't load the DNS settings"), &win.error_text(&e)));
             let (w, c) = (win.clone(), col.clone());
             col.append(&flat(t("Retry"), move |_| {
+                w.ask_again();
                 let (w2, c2) = (w.clone(), c.clone());
                 rt::spawn_local(async move { load_logs(&w2, &c2).await });
             }));

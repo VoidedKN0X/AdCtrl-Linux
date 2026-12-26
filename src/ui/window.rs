@@ -143,12 +143,12 @@ impl Window {
         }
     }
     pub fn toast(&self, t: &str) {
-        // A long text wraps instead of being cut off at the edge of the message.
+        // A long text wraps instead of being cut off at the edge of the message. A short one stays whole (the message would break its only word).
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the screen,
         // too low for its lines, and the first and last line are cut off.
         let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
-        let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+        let label = gtk::Label::builder().label(t).wrap(t.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
         self.lift_toasts();
@@ -193,6 +193,39 @@ impl Window {
     /// [f] runs on every change until it returns false (its widget is gone).
     pub fn on_connection(&self, f: impl Fn(&Connection) -> bool + 'static) {
         self.0.listeners.borrow_mut().push(Box::new(f));
+    }
+
+    /// [f] runs when the server answers again after a connection problem, as long as [page] lives: for what failed meanwhile.
+    pub fn on_back(&self, page: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
+        let (page, failed, f) = (page.as_ref().downgrade(), std::cell::Cell::new(false), Rc::new(f));
+        self.on_connection(move |c| {
+            if page.upgrade().is_none() {
+                return false;
+            }
+            if c.error.is_some() {
+                failed.set(true);
+            } else if !c.loading && failed.replace(false) {
+                let f = f.clone();
+                gtk::glib::idle_add_local_once(move || f());
+            }
+            true
+        });
+    }
+
+    /// Something was loaded while a connection problem shows: is that over? (Only after an answer: a load that fails costs one
+    /// request, as AdGuard Home counts the wrong passwords.)
+    pub fn check_again(&self) {
+        let c = self.connection();
+        if c.error.is_some() && !c.loading {
+            self.refresh_status();
+        }
+    }
+
+    /// The user asks: one request goes out also with a sign-in that the server refused (api/signin.rs).
+    pub fn ask_again(&self) {
+        if let Some(s) = self.server() {
+            crate::api::signin::ask_again(&s);
+        }
     }
 
     fn set_connection(&self, c: Connection) {
@@ -294,6 +327,7 @@ impl Window {
     pub fn unlocked(&self) {
         self.run_pending_shortcut();
         crate::saved::later();
+        crate::rt::rt().spawn(crate::data::servers::seal_again());
     }
 
     /// Android's app shortcuts, as .desktop actions: open the right tab once AdCtrl is unlocked.

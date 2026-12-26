@@ -140,7 +140,10 @@ pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_sp
     // Android's pull to refresh: everything, and AdGuard Home's version check now.
     let rb = round_button("view-refresh-symbolic", t("Check again"));
     let v2 = v.clone();
-    rb.connect_clicked(move |_| refresh(&v2, true));
+    rb.connect_clicked(move |_| {
+        v2.win.ask_again();
+        refresh(&v2, true);
+    });
     header.pack_end(&rb);
     {
         let v2 = v.clone();
@@ -161,6 +164,12 @@ pub fn view(win: &Window, header: &adw::HeaderBar, subtitle: &gtk::Label, top_sp
             }
             render_banner(&v2);
             true
+        });
+        let v2 = v.clone();
+        win.on_back(&outer, move || {
+            if STATE.with(|s| s.borrow().error.is_some() && !s.borrow().loading) {
+                refresh(&v2, false);
+            }
         });
     }
     // Every 30 seconds while on screen; every second for the countdown.
@@ -348,13 +357,17 @@ fn render_banner(v: &Rc<View>) {
         v.banner.append(&connection_banner(&v.win, &e));
         return;
     }
-    let (err, updated) = STATE.with(|s| (s.borrow().error.clone(), s.borrow().snap.updated_at));
-    if let (Some(e), true) = (err, updated > 0) {
+    let (err, updated, loading) = STATE.with(|s| (s.borrow().error.clone(), s.borrow().snap.updated_at, s.borrow().loading));
+    if let Some(e) = err.filter(|_| updated > 0 || !loading) {
         let b = vbox(4);
         b.add_css_class("banner-stale");
-        b.append(&label(&f("Showing the state from {when}. {reason}", &[("when", &fmt::relative_time(updated)), ("reason", &v.win.error_text(&e))]), &[]));
+        let reason = v.win.error_text(&e);
+        b.append(&label(&if updated > 0 { f("Showing the state from {when}. {reason}", &[("when", &fmt::relative_time(updated)), ("reason", &reason)]) } else { reason }, &[]));
         let v2 = v.clone();
-        let r = flat(t("Retry"), move |_| refresh(&v2, false));
+        let r = flat(t("Retry"), move |_| {
+            v2.win.ask_again();
+            refresh(&v2, false);
+        });
         r.set_halign(gtk::Align::End);
         b.append(&r);
         v.banner.append(&b);
@@ -377,10 +390,10 @@ pub fn connection_banner(win: &Window, e: &crate::api::AghError) -> gtk::Box {
     b.append(&h);
     let actions = hbox(4);
     actions.set_halign(gtk::Align::End);
-    if matches!(e, PinMismatch | Unauthorized | UntrustedCertificate | Redirect(_) | CleartextRefused) {
+    if matches!(e, PinMismatch | Unauthorized | SignInRefused(_) | PasswordDamaged | UntrustedCertificate | Redirect(_) | CleartextRefused) {
         let text = match e {
             PinMismatch | UntrustedCertificate => t("Check again"),
-            Unauthorized => t("Sign in again"),
+            Unauthorized | SignInRefused(_) | PasswordDamaged => t("Sign in again"),
             _ => t("Change address or sign-in"),
         };
         let w = win.clone();
@@ -391,7 +404,10 @@ pub fn connection_banner(win: &Window, e: &crate::api::AghError) -> gtk::Box {
         }));
     }
     let w = win.clone();
-    actions.append(&flat(t("Retry"), move |_| w.refresh_status()));
+    actions.append(&flat(t("Retry"), move |_| {
+        w.ask_again();
+        w.refresh_status();
+    }));
     b.append(&actions);
     b
 }
@@ -410,7 +426,9 @@ fn render(v: &Rc<View>) {
     });
     let (snap, paused_until, range) = st;
     let snap_ok = snap.server_id == server.id;
-    if !snap_ok || (snap.status.is_none() && snap.stats.is_none()) {
+    // (Not once the server answered with an error: the banner says it, with "Retry".)
+    let failed = STATE.with(|s| s.borrow().error.is_some() && !s.borrow().loading);
+    if !failed && (!snap_ok || (snap.status.is_none() && snap.stats.is_none())) {
         v.content.append(&spinner());
     }
     let p = protection(now);

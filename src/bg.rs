@@ -207,8 +207,8 @@ async fn check_one(server: servers::Server, p: prefs::Prefs, prev: state::CheckS
     let now = now_ms();
     let status = match api.status().await {
         Ok(s) => s,
-        // The keyring didn't answer: this says nothing about the server.
-        Err(AghError::Keyring) => return CheckOutcome { post: vec![], cancel: vec![], state: prev },
+        // The keyring didn't answer, or AdCtrl locked just now: this says nothing about the server.
+        Err(AghError::Keyring | AghError::Cancelled) => return CheckOutcome { post: vec![], cancel: vec![], state: prev },
         Err(e) => {
             let count = prev.unreachable_count + 1;
             let key = format!("{}:unreachable", server.id);
@@ -217,7 +217,7 @@ async fn check_one(server: servers::Server, p: prefs::Prefs, prev: state::CheckS
             if p.on("UNREACHABLE") && count >= 2 {
                 active.push(key.clone());
                 if !prev.active.contains(&key) {
-                    let t = if e == AghError::Unauthorized { f("Can't sign in to {server}", &[("server", &server.name)]) } else { f("Can't reach {server}", &[("server", &server.name)]) };
+                    let t = if matches!(e, AghError::Unauthorized | AghError::SignInRefused(_)) { f("Can't sign in to {server}", &[("server", &server.name)]) } else { f("Can't reach {server}", &[("server", &server.name)]) };
                     post.push(Alert { key: key.clone(), title: t, text: e.message(&server.host()), urgent: false });
                 }
             }
@@ -506,6 +506,8 @@ async fn run_scheduled_pause(id: String, s: state::ScheduledPause) {
         }
         // (No answer: a pause until the same time can safely be asked for again.)
         Err(AghError::Unreachable | AghError::NoAnswer | AghError::Keyring) => pause_failed(&id, s, "failed", true),
+        // AdCtrl locked just now, with the password sealed: nothing was sent.
+        Err(AghError::Cancelled) => pause_failed(&id, s, "sealed", true),
         Err(_) => pause_failed(&id, s, "failed", false),
     }
 }
@@ -553,7 +555,7 @@ async fn run_pause_end(id: String, e: state::PauseEnd) {
         }
         Err(err) => {
             let attempts = e.attempts + 1;
-            let give_up = attempts >= MAX_ATTEMPTS || !matches!(err, AghError::Unreachable | AghError::NoAnswer);
+            let give_up = attempts >= MAX_ATTEMPTS || !matches!(err, AghError::Unreachable | AghError::NoAnswer | AghError::Cancelled);
             if give_up && !e.stuck_notified {
                 send(
                     &format!("{id}:client-pause-stuck"),

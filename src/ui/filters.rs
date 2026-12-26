@@ -38,6 +38,8 @@ struct View {
     content: gtk::Box,
     section: Cell<Section>,
     busy: Cell<bool>,
+    /// The open section couldn't be loaded.
+    failed: Cell<bool>,
 }
 
 pub fn view(win: &Window) -> gtk::Widget {
@@ -62,7 +64,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     }
     let content = vbox(0);
     content.set_vexpand(true);
-    let v = Rc::new(View { win: win.clone(), content, section: Cell::new(Section::Lists), busy: Cell::new(false) });
+    let v = Rc::new(View { win: win.clone(), content, section: Cell::new(Section::Lists), busy: Cell::new(false), failed: Cell::new(false) });
     let start = match crate::hook!("ADCTRL_SECTION").as_deref() {
         Ok("rules") => Section::Rules,
         Ok("services") => Section::Services,
@@ -86,6 +88,12 @@ pub fn view(win: &Window) -> gtk::Widget {
     outer.append(&tabs);
     outer.append(&v.content);
     let v3 = v.clone();
+    win.on_back(&outer, move || {
+        if v3.failed.get() {
+            load(&v3);
+        }
+    });
+    let v3 = v.clone();
     let loaded = Rc::new(Cell::new(false));
     outer.connect_map(move |_| {
         if !loaded.replace(true) {
@@ -106,12 +114,14 @@ fn loading(v: &View) {
 
 fn failed(v: &View, e: &AghError) {
     clear(&v.content);
+    v.failed.set(true);
     v.win.report_error(e);
     v.content.append(&empty("adctrl-filters-symbolic", t("Couldn't load this"), &v.win.error_text(e)));
 }
 
 fn load(v: &Rc<View>) {
     let Some(api) = api(v) else { return };
+    v.failed.set(false);
     loading(v);
     let v = v.clone();
     let section = v.section.get();
@@ -119,6 +129,7 @@ fn load(v: &Rc<View>) {
         match section {
             Section::Lists | Section::Rules => match rt::run(async move { api.get::<FilteringStatus>("filtering/status", &[]).await }).await {
                 Ok(fs) if v.section.get() == section => {
+                    v.win.check_again();
                     if section == Section::Lists {
                         render_lists(&v, fs)
                     } else {
@@ -137,6 +148,7 @@ fn load(v: &Rc<View>) {
                 .await;
                 match r {
                     Ok((all, cfg)) if v.section.get() == section => {
+                        v.win.check_again();
                         let mut s = all.blocked_services;
                         s.sort_by_key(|x| x.name.to_lowercase());
                         render_services(&v, s, cfg);
@@ -153,7 +165,10 @@ fn load(v: &Rc<View>) {
                 })
                 .await;
                 match r {
-                    Ok((l, e, can)) if v.section.get() == section => render_rewrites(&v, l, e, can),
+                    Ok((l, e, can)) if v.section.get() == section => {
+                        v.win.check_again();
+                        render_rewrites(&v, l, e, can)
+                    }
                     Ok(_) => {}
                     Err(e) => failed(&v, &e),
                 }
@@ -167,7 +182,10 @@ fn load(v: &Rc<View>) {
                 })
                 .await;
                 match r {
-                    Ok((sb, pc, ss)) if v.section.get() == section => render_protection(&v, sb, pc, ss),
+                    Ok((sb, pc, ss)) if v.section.get() == section => {
+                        v.win.check_again();
+                        render_protection(&v, sb, pc, ss)
+                    }
                     Ok(_) => {}
                     Err(e) => failed(&v, &e),
                 }
@@ -801,7 +819,7 @@ fn group_label(id: &str) -> String {
 fn day_name(d: usize, short: bool) -> String {
     // 2024-01-01 was a Monday.
     let dt = glib::DateTime::from_local(2024, 1, 1 + d as i32, 12, 0, 0.0).ok();
-    dt.and_then(|x| x.format(if short { "%a" } else { "%A" }).ok()).map(|s| s.to_string()).unwrap_or_default()
+    dt.map(|x| crate::i18n::format_date(&x, if short { "%a" } else { "%A" })).unwrap_or_default()
 }
 
 fn clock_ms(ms: i64) -> String {

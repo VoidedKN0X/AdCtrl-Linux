@@ -39,6 +39,8 @@ pub struct Prefs {
     /// older version that may be installed again. None: these settings don't say.
     pub app_lock: Option<bool>,
     pub app_lock_fingerprint: bool,
+    /// The fingers that were enrolled then (fprint.rs). None: turned on by a version that didn't look.
+    pub app_lock_fingers: Option<String>,
     pub lock_timeout: i64,
     pub lock_changes: bool,
     /// Kept for settings files from Android; Phosh can't hide windows from screenshots.
@@ -70,6 +72,7 @@ impl Default for Prefs {
             queries_live: true,
             app_lock: None,
             app_lock_fingerprint: false,
+            app_lock_fingers: None,
             lock_timeout: 0,
             lock_changes: false,
             hide_screenshots: false,
@@ -145,6 +148,9 @@ pub fn save(p: &Prefs) {
 }
 
 pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
+    // One at a time: turning the lock on or off changes these on another thread. (Never call this from inside `f`.)
+    static CHANGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = CHANGING.lock();
     let mut p = load();
     f(&mut p);
     save(&p);

@@ -4,6 +4,7 @@ pub mod backup;
 pub mod cache;
 #[cfg(test)]
 pub mod fake_keyring;
+pub mod fprint;
 pub mod guard;
 pub mod kept_copies;
 pub mod lock;

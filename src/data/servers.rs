@@ -356,10 +356,56 @@ pub async fn password(id: &str) -> Result<String, ()> {
     Ok(plain)
 }
 
+/// Why a saved password can't be sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotSent {
+    /// The keyring didn't answer.
+    Keyring,
+    /// It's sealed, and AdCtrl is locked (or was, a moment ago).
+    Locked,
+    /// It's sealed and can't be opened any more, though AdCtrl is unlocked.
+    Damaged,
+}
+
+/// The password to sign in with. Empty only when none is saved: an empty one counts as a wrong one on the server.
+pub async fn password_to_send(id: &str) -> Result<String, NotSent> {
+    use crate::data::lock;
+    if let Some(p) = cache_get(id) {
+        return Ok(p);
+    }
+    let Some(stored) = stored_secret(id).await.map_err(|()| NotSent::Keyring)? else { return Ok(String::new()) };
+    if !lock::is_sealed(&stored) {
+        return Ok(stored);
+    }
+    let (at, locked) = (lock::locks(), lock::is_locked());
+    match lock::open(&stored) {
+        Some(p) => {
+            if !lock::is_locked() {
+                cache_put(id, &p);
+            }
+            Ok(p)
+        }
+        None if locked || lock::is_locked() || lock::locks() != at => Err(NotSent::Locked),
+        None => Err(NotSent::Damaged),
+    }
+}
+
 /// Whether passwords are sealed with the app lock: with the lock on, unless background checks are on.
 pub fn seal_policy() -> bool {
     let p = crate::data::prefs::load();
     crate::data::lock::enabled() && !p.polling
+}
+
+/// One at a time: sealing the saved passwords, turning the lock on or off, and saving or deleting one.
+pub static SEALING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// After an unlock, or when background checks were turned on or off: every saved password is as [seal_policy] says. (One can be
+/// saved without the lock: it came on while it was being turned off, or the keyring didn't answer when it was turned on.)
+pub async fn seal_again() {
+    let _one = SEALING.lock().await;
+    if crate::data::lock::enabled() {
+        let _ = apply_sealing(seal_policy()).await;
+    }
 }
 
 /// Saves a password (sealed when the policy says so; never written unsealed when it should be sealed).
@@ -369,6 +415,7 @@ pub async fn save_password(id: &str, name: &str, pw: &str) -> bool {
     if pw.is_empty() {
         return true;
     }
+    let _one = SEALING.lock().await;
     let value = if seal_policy() { crate::data::lock::seal(pw) } else { Some(pw.to_string()) };
     let Some(value) = value else { return false };
     let ok = write_stored(id, name, &value).await;
@@ -380,16 +427,22 @@ pub async fn save_password(id: &str, name: &str, pw: &str) -> bool {
 
 /// What [stored_secret] gave before a [save_password], back in its place: the server itself couldn't be saved.
 pub async fn put_password_back(id: &str, name: &str, before: Option<String>) {
+    let _one = SEALING.lock().await;
     match before {
         Some(v) => {
             write_stored(id, name, &v).await;
             forget_cached(id);
         }
-        None => delete_password(id).await,
+        None => delete_stored(id).await,
     }
 }
 
 pub async fn delete_password(id: &str) {
+    let _one = SEALING.lock().await;
+    delete_stored(id).await;
+}
+
+async fn delete_stored(id: &str) {
     forget_cached(id);
     let _ = ask(id, Secret::Delete).await;
 }
@@ -407,8 +460,12 @@ pub async fn sealed_now(id: &str) -> Result<bool, ()> {
 /// couldn't be read or written: that one is still as it was, so the lock must not go.
 #[must_use]
 pub async fn apply_sealing(seal: bool) -> bool {
+    apply_to(&all(), seal).await
+}
+
+async fn apply_to(servers: &[Server], seal: bool) -> bool {
     let mut done = true;
-    for s in all() {
+    for s in servers {
         let stored = match stored_secret(&s.id).await {
             Ok(Some(v)) => v,
             Ok(None) => continue,
@@ -513,5 +570,53 @@ mod tests {
         with(|k| k.silent = false);
         assert_eq!(password("test-1").await, Ok("secret-1".into()));
         assert_eq!(with(|k| k.writes), 0);
+    }
+
+    /// Two servers, one password saved as it is and one sealed, and the lock open with a key: both sealed after the unlock, written once.
+    #[tokio::test]
+    async fn the_unlock_seals_what_was_left_open() {
+        let list: Vec<Server> = ["two-a", "two-b"].iter().map(|id| serde_json::from_str(&format!(r#"{{"id":"{id}","name":"Home","url":"https://adguard.example.org"}}"#)).unwrap()).collect();
+        crate::data::lock::set_key(Some([7; 32]));
+        assert!(write_stored("two-a", "Home", "secret-a").await);
+        assert!(write_stored("two-b", "Home", &crate::data::lock::seal("secret-b").unwrap()).await);
+        with(|k| k.writes = 0);
+        assert!(apply_to(&list, true).await);
+        assert_eq!(with(|k| k.writes), 1);
+        for (id, pw) in [("two-a", "secret-a"), ("two-b", "secret-b")] {
+            let v = stored_secret(id).await.unwrap().unwrap();
+            assert!(crate::data::lock::is_sealed(&v));
+            assert_eq!(crate::data::lock::open(&v).as_deref(), Some(pw));
+        }
+        // One that is cut off is damaged, not "no password".
+        let whole = stored_secret("two-a").await.unwrap().unwrap();
+        assert_eq!(password_to_send("two-a").await, Ok("secret-a".into()));
+        assert_eq!(password_to_send("nobody").await, Ok(String::new()));
+        assert!(write_stored("two-a", "Home", &whole[..whole.len() - 6]).await);
+        forget_secrets();
+        assert_eq!(password_to_send("two-a").await, Err(NotSent::Damaged));
+        // Locked: neither the whole one nor the damaged one is sent, and not an empty one either.
+        crate::data::lock::set_locked(true);
+        assert_eq!(password_to_send("two-a").await, Err(NotSent::Locked));
+        crate::data::lock::set_key(None);
+        assert_eq!(password_to_send("two-b").await, Err(NotSent::Locked));
+        // A change ends there, and so does whatever isn't on screen; reading on screen waits for the unlock.
+        use crate::api::{AghClient, AghError, client::Mode};
+        assert_eq!(AghClient::new(list[1].clone(), Mode::Ui).password(true).await, Err(AghError::Cancelled));
+        assert_eq!(AghClient::new(list[1].clone(), Mode::Background).password(false).await, Err(AghError::Cancelled));
+        assert_eq!(AghClient::new(list[1].clone(), Mode::Timed).password(true).await, Err(AghError::Cancelled));
+        let waits = tokio::spawn({
+            let s = list[1].clone();
+            async move { AghClient::new(s, Mode::Ui).password(false).await }
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(!waits.is_finished());
+        crate::data::lock::set_key(Some([7; 32]));
+        crate::data::lock::set_locked(false);
+        assert_eq!(waits.await.unwrap(), Ok("secret-b".into()));
+        assert!(write_stored("two-a", "Home", &whole).await);
+        with(|k| k.writes = 1);
+        crate::data::lock::set_key(None);
+        assert!(!apply_to(&list, false).await, "without the key none can be opened, and the lock must stay");
+        assert_eq!(with(|k| k.writes), 1);
     }
 }
