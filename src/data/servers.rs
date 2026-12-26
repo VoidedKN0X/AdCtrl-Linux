@@ -378,6 +378,17 @@ pub async fn save_password(id: &str, name: &str, pw: &str) -> bool {
     ok
 }
 
+/// What [stored_secret] gave before a [save_password], back in its place: the server itself couldn't be saved.
+pub async fn put_password_back(id: &str, name: &str, before: Option<String>) {
+    match before {
+        Some(v) => {
+            write_stored(id, name, &v).await;
+            forget_cached(id);
+        }
+        None => delete_password(id).await,
+    }
+}
+
 pub async fn delete_password(id: &str) {
     forget_cached(id);
     let _ = ask(id, Secret::Delete).await;

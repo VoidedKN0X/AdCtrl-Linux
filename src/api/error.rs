@@ -7,6 +7,8 @@ use crate::i18n::{f, t};
 pub enum AghError {
     /// No route, DNS failure, refused or timed out.
     Unreachable,
+    /// A change went out and no answer came: it may have been carried out.
+    NoAnswer,
     /// The certificate isn't trusted by the phone and hasn't been pinned.
     UntrustedCertificate,
     /// The server now presents a different certificate from the pinned one.
@@ -69,6 +71,7 @@ impl AghError {
     pub fn message(&self, host: &str) -> String {
         let base = match self {
             AghError::Unreachable => f("Can't reach {host}. Check the address and that your phone is on a network that can reach it.", &[("host", &host)]),
+            AghError::NoAnswer => f("{host} gave no answer, so it isn't known whether this was done. Refresh and look first.", &[("host", &host)]),
             AghError::UntrustedCertificate => f("The certificate of {host} isn't trusted.", &[("host", &host)]),
             AghError::PinMismatch => f("{host} presents a different certificate from the one you trusted. AdCtrl stopped connecting to protect your password.", &[("host", &host)]),
             AghError::Unauthorized => t("Wrong username or password. After several wrong passwords (5 by default), AdGuard Home blocks sign-ins from your address for a while (15 minutes by default), even with the right password.").into(),
@@ -97,13 +100,36 @@ impl AghError {
 
     /// Errors that say something about the whole connection (shown in the banner).
     pub fn affects_connection(&self) -> bool {
-        !matches!(self, AghError::ReadOnly | AghError::Cancelled | AghError::Server(..) | AghError::Forbidden(_) | AghError::TimedPauseUnsupported)
+        !matches!(self, AghError::NoAnswer | AghError::ReadOnly | AghError::Cancelled | AghError::Server(..) | AghError::Forbidden(_) | AghError::TimedPauseUnsupported)
+    }
+}
+
+/// What a change on several servers says about the ones where it didn't work (`some`, a translated text with
+/// {servers}) and the ones that gave no answer.
+pub fn failed_on_some(some: &'static str, failed: &[(crate::data::servers::Server, AghError)]) -> String {
+    let names = |unknown: bool| failed.iter().filter(|(_, e)| (*e == AghError::NoAnswer) == unknown).map(|(s, _)| s.name.as_str()).collect::<Vec<_>>().join(", ");
+    let (sure, unknown) = (names(false), names(true));
+    let some = f(some, &[("servers", &sure)]);
+    match (sure.is_empty(), unknown.is_empty()) {
+        (_, true) => some,
+        (true, false) => AghError::NoAnswer.message(&unknown),
+        (false, false) => format!("{some}. {}", AghError::NoAnswer.message(&unknown)),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::clean_detail;
+
+    #[test]
+    fn servers_without_an_answer_arent_called_failed() {
+        use super::{AghError, failed_on_some};
+        let s = |n: &str, e: AghError| (crate::data::servers::Server { name: n.into(), ..Default::default() }, e);
+        let on = "Couldn't change protection on: {servers}";
+        assert_eq!(failed_on_some(on, &[s("A", AghError::Unreachable), s("B", AghError::ReadOnly)]), "Couldn't change protection on: A, B");
+        assert_eq!(failed_on_some(on, &[s("A", AghError::NoAnswer)]), "A gave no answer, so it isn't known whether this was done. Refresh and look first.");
+        assert_eq!(failed_on_some(on, &[s("A", AghError::NoAnswer), s("B", AghError::Unreachable)]), "Couldn't change protection on: B. A gave no answer, so it isn't known whether this was done. Refresh and look first.");
+    }
 
     #[test]
     fn details_are_readable() {

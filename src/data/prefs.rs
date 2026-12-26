@@ -97,7 +97,13 @@ pub fn path() -> PathBuf {
 }
 
 pub fn load() -> Prefs {
-    let mut p: Prefs = intact::load(&path());
+    read_from(&path(), lock::enabled())
+}
+
+/// Settings that can't be read (whole) don't take a protection off.
+fn read_from(path: &std::path::Path, lock_on: bool) -> Prefs {
+    let (mut p, state) = intact::load_checked::<Prefs>(path);
+    p.lock_changes |= lock_on && state.suspect();
     if !INTERVALS.contains(&p.interval_minutes) {
         p.interval_minutes = 15;
     }
@@ -122,8 +128,8 @@ pub fn lock_switch() -> (bool, State) {
 /// Settings that could only partly be read are written again (the file as it was is kept, intact.rs).
 pub fn repair() {
     if lock_switch().1 == State::Damaged {
-        // (Settings that are back at their start don't take a protection off.)
-        update(|p| p.lock_changes |= lock::enabled());
+        // (With what [read_from] keeps on.)
+        update(|_| {});
     }
 }
 
@@ -133,9 +139,8 @@ pub fn save(p: &Prefs) {
         return;
     }
     let p = &Prefs { app_lock: Some(lock::enabled()), ..p.clone() };
-    if let Ok(j) = serde_json::to_vec_pretty(p) {
-        let _ = intact::write(&path(), &j);
-    }
+    // (Not written: that is said, saved.rs.)
+    crate::saved::json(p, |b| intact::write(&path(), b));
     set_autostart(crate::bg::wanted() && !crate::ntfyctrl::in_use());
 }
 
@@ -181,5 +186,30 @@ pub fn installed_exe() -> String {
         local.display().to_string()
     } else {
         name
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damaged_settings_keep_confirm_changes_on_while_the_lock_is() {
+        let d = std::env::temp_dir().join(format!("adctrl-prefs-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("settings.json");
+        let read = |json: &str, lock_on| {
+            std::fs::write(&f, json).unwrap();
+            read_from(&f, lock_on).lock_changes
+        };
+        for damaged in ["", "{\"lock_changes\": tr", r#"{"lock_changes":"no","theme":"dark"}"#, r#"{"theme":5}"#] {
+            assert!(read(damaged, true), "{damaged}");
+            assert!(!read(damaged, false), "{damaged}");
+        }
+        assert!(!read(r#"{"lock_changes":false}"#, true) && !read("{}", true) && read(r#"{"lock_changes":true}"#, true));
+        // Turned off again: that is a good file.
+        std::fs::write(&f, serde_json::to_vec(&Prefs { lock_changes: false, ..read_from(&f, true) }).unwrap()).unwrap();
+        assert!(!read_from(&f, true).lock_changes);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

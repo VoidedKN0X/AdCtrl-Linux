@@ -8,5 +8,5 @@ pub mod tls;
 pub mod version;
 
 pub use client::AghClient;
-pub use error::AghError;
+pub use error::{AghError, failed_on_some};
 pub use version::AghVersion;

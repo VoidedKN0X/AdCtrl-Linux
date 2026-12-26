@@ -335,11 +335,20 @@ fn connected(win: &Window, fm: &Rc<Form>, server: Server, secret: String, status
         rt::spawn_local(async move {
             let (id, name) = (s2.id.clone(), s2.name.clone());
             crate::data::guard::ask_again();
-            if !rt::run(async move { servers::save_password(&id, &name, &pw).await }).await {
+            // (The password first: without it the server is of no use. Should the server not be saved after that, the old
+            // password comes back, or it would be sent to the old address.)
+            let before = rt::run(async move {
+                let before = servers::stored_secret(&id).await.ok()?;
+                servers::save_password(&id, &name, &pw).await.then_some(before)
+            })
+            .await;
+            let Some(before) = before else {
                 w2.toast(t("This phone's keyring didn't answer, so nothing was changed. Try again."));
                 return;
-            }
+            };
             if !servers::save(&s2, true) {
+                let (id, name) = (s2.id.clone(), s2.name.clone());
+                rt::run(async move { servers::put_password_back(&id, &name, before).await }).await;
                 w2.toast(t("This couldn't be saved. Is this phone's storage full?"));
                 return;
             }

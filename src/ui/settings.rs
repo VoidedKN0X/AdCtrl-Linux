@@ -26,6 +26,17 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     page
 }
 
+thread_local! {
+    /// The fingerprint row that shows now: this page is built anew every time it shows.
+    static FP_ROW: std::cell::RefCell<glib::WeakRef<adw::SwitchRow>> = std::cell::RefCell::new(glib::WeakRef::new());
+}
+
+fn sync_fp_row() {
+    if let Some(r) = FP_ROW.with(|r| r.borrow().upgrade()) {
+        r.set_active(prefs::load().app_lock_fingerprint);
+    }
+}
+
 fn lock_timeout_label(s: i64) -> &'static str {
     match s {
         0 => t("As soon as you leave the app"),
@@ -84,22 +95,38 @@ fn build(win: &Window, col: &gtk::Box) {
         g.add(&nav_row(t("Change app PIN"), Some(&f("At least {n} digits, separate from your phone's PIN", &[("n", &lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || crate::ui::lock::change(&w)));
         let fp = switch_row(t("Unlock with fingerprint"), Some(t("Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), p.app_lock_fingerprint, {
             let w = win.clone();
+            // (Left without the PIN: the row is right again when this page shows, below.)
             move |on| {
-                let w2 = w.clone();
-                rt::spawn_local(async move {
-                    if !on {
-                        rt::run(lock::disable_fingerprint()).await;
+                if on == prefs::load().app_lock_fingerprint {
+                    return;
+                }
+                if !on {
+                    rt::spawn_local(async { rt::run(lock::disable_fingerprint()).await });
+                    return;
+                }
+                let (w2, at) = (w.clone(), lock::locks());
+                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move || {
+                    if lock::locks() != at {
                         return;
                     }
-                    let ok = lock::fingerprint_available().await && lock::verify_fingerprint().await && rt::run(lock::enable_fingerprint()).await;
-                    if !ok {
-                        w2.toast(t("Couldn't set up fingerprint unlock"));
-                        w2.pop();
-                        w2.push(&page(&w2));
-                    }
-                });
+                    let w = w2.clone();
+                    w.toast(t("Touch the fingerprint sensor"));
+                    rt::spawn_local(async move {
+                        let ok = lock::verify_fingerprint_since(at).await && rt::run(lock::enable_fingerprint()).await;
+                        if lock::locks() != at {
+                            return;
+                        }
+                        if !ok {
+                            w.toast(t("Couldn't set up fingerprint unlock"));
+                        }
+                        // (Settings may have been left meanwhile: only the row changes, never the page in front.)
+                        sync_fp_row();
+                    });
+                }));
             }
         });
+        FP_ROW.with(|r| r.replace(fp.downgrade()));
+        fp.connect_map(|r| r.set_active(prefs::load().app_lock_fingerprint));
         g.add(&fp);
         {
             let fp2 = fp.clone();
@@ -330,7 +357,7 @@ fn export(win: &Window) {
         if !can(&w, t("No file was written")) {
             return;
         }
-        let ok = file.path().map(|p| std::fs::write(p, text).is_ok()).unwrap_or(false);
+        let ok = file.path().is_some_and(|p| crate::data::save_as::write(&p, text.as_bytes()).is_ok());
         if ok && backup_whole::said_missing(w.widget(), &made_of()) {
             return;
         }

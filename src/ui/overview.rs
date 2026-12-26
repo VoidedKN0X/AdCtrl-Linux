@@ -969,8 +969,7 @@ fn change_protection(v: &Rc<View>, pause: Option<Option<i64>>, all: bool) {
             let (s, e) = &failed[0];
             v.win.toast(&e.message(&s.host()));
         } else if !failed.is_empty() {
-            let names: Vec<String> = failed.iter().map(|(s, _)| s.name.clone()).collect();
-            v.win.toast(&f("Couldn't change protection on: {servers}", &[("servers", &names.join(", "))]));
+            v.win.toast(&crate::api::failed_on_some("Couldn't change protection on: {servers}", &failed));
         } else if all {
             v.win.toast(if pause.is_none() { t("Protection back on, on all servers") } else { t("Protection paused on all servers") });
         }

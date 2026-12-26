@@ -216,8 +216,7 @@ pub fn result_message(win: &Window, r: &RuleResult, block: bool, domain: &str) -
         }
     }
     if !r.failed.is_empty() {
-        let names: Vec<String> = r.failed.iter().map(|(s, _)| s.name.clone()).collect();
-        return f("Couldn't add the rule on: {servers}", &[("servers", &names.join(", "))]);
+        return crate::api::failed_on_some("Couldn't add the rule on: {servers}", &r.failed);
     }
     let _ = win;
     let d = [("domain", &domain as &dyn std::fmt::Display)];

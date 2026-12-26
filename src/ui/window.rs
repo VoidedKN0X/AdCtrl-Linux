@@ -248,6 +248,14 @@ impl Window {
     // ---------- Pages ----------
 
     pub fn start(&self) {
+        let me = self.clone();
+        crate::saved::on_failure(move || {
+            let now = me.0.win.is_visible() && !crate::ui::cover::shown(&me.0.win) && !crate::data::lock::needs_unlock();
+            if now {
+                me.toast(crate::i18n::t("This couldn't be saved. Is this phone's storage full?"));
+            }
+            now
+        });
         if crate::data::lock::needs_unlock() {
             crate::data::lock::lock();
         }
@@ -256,6 +264,7 @@ impl Window {
             self.show_lock();
         }
         tell_unreadable(self.widget());
+        crate::saved::later();
     }
 
     /// Setup when there's no server, else the tabs.
@@ -284,6 +293,7 @@ impl Window {
     /// After unlocking.
     pub fn unlocked(&self) {
         self.run_pending_shortcut();
+        crate::saved::later();
     }
 
     /// Android's app shortcuts, as .desktop actions: open the right tab once AdCtrl is unlocked.

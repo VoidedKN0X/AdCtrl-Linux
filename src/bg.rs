@@ -504,7 +504,8 @@ async fn run_scheduled_pause(id: String, s: state::ScheduledPause) {
             }
             update_hold();
         }
-        Err(AghError::Unreachable | AghError::Keyring) => pause_failed(&id, s, "failed", true),
+        // (No answer: a pause until the same time can safely be asked for again.)
+        Err(AghError::Unreachable | AghError::NoAnswer | AghError::Keyring) => pause_failed(&id, s, "failed", true),
         Err(_) => pause_failed(&id, s, "failed", false),
     }
 }
@@ -552,7 +553,7 @@ async fn run_pause_end(id: String, e: state::PauseEnd) {
         }
         Err(err) => {
             let attempts = e.attempts + 1;
-            let give_up = attempts >= MAX_ATTEMPTS || !matches!(err, AghError::Unreachable);
+            let give_up = attempts >= MAX_ATTEMPTS || !matches!(err, AghError::Unreachable | AghError::NoAnswer);
             if give_up && !e.stuck_notified {
                 send(
                     &format!("{id}:client-pause-stuck"),

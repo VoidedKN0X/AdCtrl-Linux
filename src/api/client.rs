@@ -124,6 +124,14 @@ fn from_reqwest(e: &reqwest::Error) -> AghError {
     }
 }
 
+/// The same for a change: only a connection that couldn't be made says that it wasn't carried out.
+fn of_change(e: &reqwest::Error) -> AghError {
+    match from_reqwest(e) {
+        AghError::Unreachable if !e.is_connect() && !e.is_builder() => AghError::NoAnswer,
+        e => e,
+    }
+}
+
 /// AdGuard Home's own error text, kept short. HTML pages from a proxy are dropped.
 fn detail_of(text: &str) -> Option<String> {
     let t = text.trim();
@@ -200,10 +208,11 @@ impl AghClient {
                 None => r.body(Vec::new()),
             };
         }
-        let resp = r.send().await.map_err(|e| from_reqwest(&e))?;
+        let failed = |e: reqwest::Error| if write { of_change(&e) } else { from_reqwest(&e) };
+        let resp = r.send().await.map_err(failed)?;
         let code = resp.status().as_u16();
         let location = resp.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_string);
-        let text = resp.text().await.map_err(|e| from_reqwest(&e))?;
+        let text = resp.text().await.map_err(failed)?;
         match code {
             401 => return Err(AghError::Unauthorized),
             403 => return Err(AghError::Forbidden(detail_of(&text))),
@@ -256,5 +265,49 @@ impl AghClient {
             return Err(AghError::NotAdGuard);
         }
         Ok(s)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    #[tokio::test]
+    async fn a_change_without_an_answer_is_unknown_and_goes_out_once() {
+        // (Nothing at all, and an answer that breaks off.)
+        for answer in ["", "HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n{\"version\""] {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let (url, n) = (format!("http://{}", l.local_addr().unwrap()), Arc::new(AtomicU32::new(0)));
+            let n2 = n.clone();
+            std::thread::spawn(move || {
+                for mut c in l.incoming().flatten() {
+                    let (mut all, mut b) = (Vec::<u8>::new(), [0u8; 4096]);
+                    while !all.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match c.read(&mut b) {
+                            Ok(k @ 1..) => all.extend(&b[..k]),
+                            _ => break,
+                        }
+                    }
+                    n2.fetch_add(1, Ordering::SeqCst);
+                    let _ = c.write_all(answer.as_bytes());
+                }
+            });
+            crate::data::servers::begin_setup(&url, true);
+            let api = AghClient::new(Server { url: url.clone(), allow_http: true, ..Default::default() }, Mode::Setup("example".into()));
+            assert_eq!(api.post("rewrite/add", None).await, Err(AghError::NoAnswer), "{answer}");
+            assert_eq!(n.load(Ordering::SeqCst), 1);
+            // What only reads is simply not reached.
+            assert_eq!(api.post_read("version.json", None).await, Err(AghError::Unreachable));
+            assert_eq!(api.get_value("status", &[]).await, Err(AghError::Unreachable));
+        }
+        // Nobody there: it never went out.
+        let url = format!("http://{}", std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
+        crate::data::servers::begin_setup(&url, true);
+        let api = AghClient::new(Server { url, allow_http: true, ..Default::default() }, Mode::Setup("example".into()));
+        assert_eq!(api.post("rewrite/add", None).await, Err(AghError::Unreachable));
+        crate::data::servers::end_setup();
     }
 }
