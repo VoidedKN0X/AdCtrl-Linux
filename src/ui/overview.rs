@@ -15,7 +15,7 @@ use crate::logic::attention::{self, AttentionItem, Severity};
 use crate::logic::ops::{self, now_ms, OverviewSnapshot, QuerySearch};
 use crate::rt;
 use crate::ui::widgets::*;
-use crate::ui::{fmt, window::Window};
+use crate::ui::{fit, fmt, window::Window};
 
 #[derive(Default)]
 struct State {
@@ -701,6 +701,8 @@ fn hero(v: &Rc<View>, stats: &Stats, range: Option<&str>, p: Protection) -> gtk:
     number.set_wrap(false);
     num.append(&number);
     let pc = label("%", &["hero-percent"]);
+    // (The margins of the page and the card, and the percent sign.)
+    fit::number(&number, 72 + 4 + pc.measure(gtk::Orientation::Horizontal, -1).1);
     pc.set_valign(gtk::Align::End);
     pc.set_margin_bottom(12);
     num.append(&pc);

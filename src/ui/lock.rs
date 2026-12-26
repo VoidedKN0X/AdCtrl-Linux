@@ -30,13 +30,8 @@ struct Pad {
 impl Pad {
     fn show_pin(&self) {
         let n = self.pin.borrow().len();
+        // (Dots that don't fit beside each other are drawn smaller: fit::number.)
         self.dots.set_label(&if n == 0 { "·".repeat(PIN_MIN) } else { "●".repeat(n) });
-        // More than nine dots are drawn smaller, so a PIN of the longest kind still fits a narrow phone.
-        if n > 9 {
-            self.dots.add_css_class("pin-dots-long");
-        } else {
-            self.dots.remove_css_class("pin-dots-long");
-        }
         self.ok.set_visible(n >= PIN_MIN);
         self.finger.set_visible(n < PIN_MIN && self.finger.widget_name() == "on");
     }
@@ -99,6 +94,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     room.set_visible_child(&message);
     root.append(&room);
     let dots = gtk::Label::builder().css_classes(["pin-dots"]).build();
+    crate::ui::fit::number(&dots, 40);
     root.append(&dots);
     let grid = gtk::Grid::builder().row_spacing(10).column_spacing(18).halign(gtk::Align::Center).build();
     let ok = gtk::Button::builder().label(t("OK")).css_classes(["pin-key", "suggested-action"]).build();

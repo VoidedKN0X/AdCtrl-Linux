@@ -15,7 +15,7 @@ use crate::logic::ops::{self, now_ms, QuerySearch};
 use crate::rt;
 use crate::ui::rule_dialog::{self, RuleTarget};
 use crate::ui::widgets::*;
-use crate::ui::{fmt, window::Window};
+use crate::ui::{fit, fmt, window::Window};
 
 const MAX_SHOWN: usize = 2000;
 
@@ -687,14 +687,16 @@ fn detail(win: &Window, v: &Rc<View>, item: QueryLogItem) {
                 (false, true) => t("Allow for this client only"),
             };
             let (w, it, c, v2) = (win.clone(), item.clone(), close.clone(), v.clone());
-            fl.append(&button(text, Some(if block { "adctrl-block-symbolic" } else { "adctrl-allow-symbolic" }), move |_| {
+            let bt = button(text, Some(if block { "adctrl-block-symbolic" } else { "adctrl-allow-symbolic" }), move |_| {
                 c();
                 rule_dialog::open(
                     &w,
                     RuleTarget { block, host: it.ascii_domain(), client: it.rule_client(), client_label: Some(it.client_label()), only_client, qtype: Some(it.question.qtype.clone()), logged_blocked: Some(it.kind().is_blocked()), domain: it.domain() },
                     { let v3 = v2.clone(); move || reload(&v3) },
                 );
-            }));
+            });
+            fit::button(&bt);
+            fl.append(&bt);
         }
         b.append(&fl);
     }
@@ -760,20 +762,24 @@ fn detail(win: &Window, v: &Rc<View>, item: QueryLogItem) {
     fl.set_margin_top(16);
     if let Some(c) = item.rule_client() {
         let (v2, cl) = (v.clone(), close.clone());
-        fl.append(&button(t("This client's queries"), Some("view-list-symbolic"), move |_| {
+        let bt = button(t("This client's queries"), Some("view-list-symbolic"), move |_| {
             cl();
             let mut s = STATE.with(|s| s.borrow().search.clone());
             s.client = c.clone();
             s.text.clear();
             v2.entry.set_text("");
             set_search(&v2, s);
-        }));
+        });
+        fit::button(&bt);
+        fl.append(&bt);
     }
     let (w, it, cl) = (win.clone(), item.clone(), close.clone());
-    fl.append(&button(t("Check host"), Some("adctrl-check-host-symbolic"), move |_| {
+    let bt = button(t("Check host"), Some("adctrl-check-host-symbolic"), move |_| {
         cl();
         w.push(&check_host_page(&w, it.ascii_domain(), it.rule_client().unwrap_or_default()));
-    }));
+    });
+    fit::button(&bt);
+    fl.append(&bt);
     b.append(&fl);
     let d = sheet(win.widget(), &item.domain(), &b);
     dialog.replace(Some(d));
@@ -900,6 +906,7 @@ fn check_result(win: &Window, host: &str, r: &CheckHostResult, names: &HashMap<i
             });
         });
         bt.set_halign(gtk::Align::Start);
+        fit::button(&bt);
         b.append(&bt);
     }
     b

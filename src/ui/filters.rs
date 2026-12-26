@@ -17,7 +17,7 @@ use crate::logic::known_lists::{self, Category};
 use crate::logic::syntax::{self, HintKind, LineKind};
 use crate::rt;
 use crate::ui::widgets::*;
-use crate::ui::{fmt, window::Window};
+use crate::ui::{fit, fmt, window::Window};
 
 thread_local! {
     /// Unsaved edits of the custom rules, kept while switching tabs.
@@ -286,7 +286,10 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
         let hl = label(&format!("{} · {}", if allow { t("Allowlists") } else { t("Blocklists") }, lists.len()), &["section-label"]);
         hl.set_hexpand(true);
         // One line; the button beside it is short, because its full name doesn't fit in French and German.
+        // (Two when it is wider than the screen: large text.)
         hl.set_wrap(false);
+        // (Beside it: the margins of the page and the button without its words.)
+        fit::line(&hl, 32 + 66 + 32);
         head.append(&hl);
         if !ro {
             let (v2, ex) = (v.clone(), existing.clone());

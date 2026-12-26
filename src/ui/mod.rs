@@ -7,6 +7,7 @@ pub mod egg;
 pub mod dns;
 pub mod dns_server;
 pub mod filters;
+pub mod fit;
 pub mod fmt;
 pub mod home;
 pub mod cover;
