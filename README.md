@@ -88,6 +88,10 @@ themes, **Colour from wallpaper** (all tones from the phone's accent colour; on 
 **Reduce transparency**, **Live countdown**, tablet layout, two small easter eggs, and English,
 Dutch, French and German following the phone's language.
 
+**Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one after a wrong
+PIN. They follow the phone's own feedback setting (feedbackd): on silent nothing vibrates. The app has
+no switch of its own for them.
+
 ### Push through ntfy
 
 Turn on **Check in the background** and **Check when ntfy pushes** under Settings › Notifications,
