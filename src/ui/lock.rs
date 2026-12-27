@@ -82,8 +82,12 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     img.set_pixel_size(32);
     img.set_hexpand(true);
     badge.append(&img);
+    // (With large text there is no room for the badge and the brand line above the keys.)
+    let large = gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304 * 5 / 4);
+    badge.set_visible(!large);
     root.append(&badge);
     let brand = gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["brand"]).build();
+    brand.set_visible(!large);
     root.append(&brand);
     let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).justify(gtk::Justification::Center).build();
     root.append(&tl);
@@ -407,10 +411,17 @@ pub fn lock_screen(win: &Window) {
     }
 }
 
-/// One finger, for turning fingerprint unlock on (after the PIN). It ends when the app is left or locks.
-pub async fn turn_on_fingerprint(win: &Window, at: u32) -> bool {
+/// True while the page that shows now stays in front: a question to the reader belongs to that page, and ends with it.
+pub fn page_stays(win: &Window) -> impl Fn() -> bool + Clone + 'static {
+    let nav = win.nav().clone();
+    let page = nav.visible_page();
+    move || nav.visible_page() == page
+}
+
+/// One finger, for turning fingerprint unlock on (after the PIN). It ends when the app or the page (`stays`) is left, or the app locks.
+pub async fn turn_on_fingerprint(win: &Window, at: u32, stays: impl Fn() -> bool) -> bool {
     let w = win.widget().clone();
-    let still = move || lock::locks() == at && w.is_active();
+    let still = move || lock::locks() == at && w.is_active() && stays();
     if fprint::ask(None, &still).await != Answer::Match {
         return false;
     }
