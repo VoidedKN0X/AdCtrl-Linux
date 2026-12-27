@@ -377,8 +377,9 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
 }
 
 /// The client's newest queries, while its page is open: a page that is built again shows them at once. Without them
-/// it was shorter for a moment, and jumped up under your finger after every switch.
-type Seen = Rc<RefCell<Option<ops::RecentSample>>>;
+/// it was shorter for a moment, and jumped up under your finger after every switch. Kept with the server and the
+/// address they belong to, and only shown for the same ones.
+type Seen = Rc<RefCell<Option<((String, String), ops::RecentSample)>>>;
 
 #[allow(clippy::type_complexity)]
 fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state: &Rc<RefCell<(String, bool)>>, seen: &Seen, again: Rc<dyn Fn()>) {
@@ -717,7 +718,8 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
             }
         }
     };
-    if let Some(s) = seen.borrow().as_ref() {
+    let whose = sample_id.clone().map(|id| (api.server.id.clone(), id));
+    if let Some((_, s)) = seen.borrow().as_ref().filter(|(k, _)| Some(k) == whose.as_ref()) {
         fill(s);
     }
     let seen = seen.clone();
@@ -745,7 +747,7 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
         let Some(sid) = sid else { return };
         if let Ok(s) = rt::run(ops::recent(api, sid)).await {
             fill(&s);
-            seen.replace(Some(s));
+            seen.replace(whose.map(|k| (k, s)));
         }
         let _ = w;
     });
