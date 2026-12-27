@@ -18,6 +18,7 @@ pub mod rule_dialog;
 pub mod server_pages;
 pub mod settings;
 pub mod setup;
+pub mod toast_button;
 pub mod widgets;
 pub mod window;
 pub mod you;

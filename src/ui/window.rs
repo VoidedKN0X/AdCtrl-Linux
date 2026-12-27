@@ -159,8 +159,8 @@ impl Window {
     }
     /// A toast with an action (Undo), shown longer.
     pub fn toast_action(&self, t: &str, label: &str, on: impl Fn() + 'static) {
-        let toast = adw::Toast::builder().title(gtk::glib::markup_escape_text(t)).button_label(label).timeout(8).build();
-        toast.connect_button_clicked(move |_| on());
+        let toast = adw::Toast::builder().timeout(8).build();
+        crate::ui::toast_button::set(&toast, t, label, on);
         self.lift_toasts();
         self.0.toasts.add_toast(toast);
     }
