@@ -353,7 +353,7 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
     let col = column();
     let page = crate::ui::you::sub_page(&key, &scrolled(&col));
     let state = Rc::new(RefCell::new((key, persistent)));
-    let seen: Seen = Rc::default();
+    let seen: Rc<Seen> = Rc::default();
     let render: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let r: Rc<dyn Fn()> = {
         let (w, col, state, seen, render, page) = (win.clone(), col.clone(), state.clone(), seen.clone(), render.clone(), page.clone());
@@ -376,13 +376,23 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
     page
 }
 
-/// The client's newest queries, while its page is open: a page that is built again shows them at once. Without them
-/// it was shorter for a moment, and jumped up under your finger after every switch. Kept with the server and the
-/// address they belong to, and only shown for the same ones.
-type Seen = Rc<RefCell<Option<((String, String), ops::RecentSample)>>>;
+/// What a client's page only gets a moment later, while the page is open: a page that is built again shows it at once.
+/// Without it the page was shorter for a moment, and jumped up under your finger after every switch.
+#[derive(Default)]
+struct Seen {
+    /// The newest queries, with the server and the address they belong to: only shown for the same ones.
+    queries: RefCell<Option<((String, String), ops::RecentSample)>>,
+    /// The "Pause" part, with the server and the client it belongs to.
+    pause: RefCell<Option<((String, String), gtk::Box)>>,
+}
 
 #[allow(clippy::type_complexity)]
-fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state: &Rc<RefCell<(String, bool)>>, seen: &Seen, again: Rc<dyn Fn()>) {
+fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state: &Rc<RefCell<(String, bool)>>, seen: &Rc<Seen>, again: Rc<dyn Fn()>) {
+    let old_pause = seen.pause.take();
+    if let Some((_, b)) = &old_pause {
+        let_go(b);
+        col.remove(b);
+    }
     clear(col);
     let Some(d) = cached(win) else {
         col.append(&nothing_yet(win));
@@ -467,9 +477,11 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
     let tops = vbox(12);
     col.append(&tops);
     // Pause blocking for this device.
-    let pause_box = vbox(0);
-    col.append(&pause_box);
     let pause_client = if persistent { key.clone() } else { sample_id.clone().unwrap_or(key.clone()) };
+    let pause_key = (win.server().map(|s| s.id).unwrap_or_default(), pause_client.clone());
+    let pause_box = old_pause.filter(|(k, _)| *k == pause_key).map(|(_, b)| b).unwrap_or_else(|| vbox(0));
+    col.append(&pause_box);
+    seen.pause.replace(Some((pause_key, pause_box.clone())));
     render_pause(win, &pause_box, pause_client);
     // Settings of a persistent client.
     if let Some(pc) = pc.clone() {
@@ -719,7 +731,7 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
         }
     };
     let whose = sample_id.clone().map(|id| (api.server.id.clone(), id));
-    if let Some((_, s)) = seen.borrow().as_ref().filter(|(k, _)| Some(k) == whose.as_ref()) {
+    if let Some((_, s)) = seen.queries.borrow().as_ref().filter(|(k, _)| Some(k) == whose.as_ref()) {
         fill(s);
     }
     let seen = seen.clone();
@@ -747,7 +759,7 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
         let Some(sid) = sid else { return };
         if let Ok(s) = rt::run(ops::recent(api, sid)).await {
             fill(&s);
-            seen.replace(whose.map(|k| (k, s)));
+            seen.queries.replace(whose.map(|k| (k, s)));
         }
         let _ = w;
     });
@@ -824,8 +836,8 @@ fn upstreams_sheet(win: &Window, initial: Vec<String>, on: impl Fn(Vec<String>) 
 }
 
 /// Pause blocking for one client: an allow-everything rule for it with a comment holding the end time.
+/// (What is there stays until the server has answered.)
 fn render_pause(win: &Window, b: &gtk::Box, client: String) {
-    clear(b);
     let Some(api) = win.client() else { return };
     let (w, b2) = (win.clone(), b.clone());
     rt::spawn_local(async move {
@@ -833,6 +845,7 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
         let Ok(now) = rt::run(async move { a2.user_rules().await }).await else { return };
         let until = rules::pause_until(&now, &client);
         let ro = w.read_only();
+        clear(&b2);
         if until.is_none() && ro {
             return;
         }
