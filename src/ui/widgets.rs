@@ -20,6 +20,7 @@ pub fn label(text: &str, classes: &[&str]) -> gtk::Label {
 thread_local! {
     static WAITING: std::cell::RefCell<Vec<std::rc::Weak<dyn Fn()>>> = const { std::cell::RefCell::new(vec![]) };
     static PRESSED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    static ASKS_AGAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Sees when a finger or a mouse button goes down on the window and up again, and takes nothing.
@@ -68,6 +69,13 @@ pub fn pressed() -> bool {
 pub fn after_press(draw: &Rc<dyn Fn()>) {
     if !pressed() {
         return draw();
+    }
+    // (Its end missed, and nothing else to ask again: once more when the 15 s are over.)
+    if !ASKS_AGAIN.replace(true) {
+        glib::timeout_add_local_once(std::time::Duration::from_secs(15), || {
+            ASKS_AGAIN.set(false);
+            draw_waiting();
+        });
     }
     let draw = Rc::downgrade(draw);
     WAITING.with(|l| {

@@ -384,6 +384,8 @@ struct Seen {
     queries: RefCell<Option<((String, String), ops::RecentSample)>>,
     /// The "Pause" part, with the server and the client it belongs to.
     pause: RefCell<Option<((String, String), gtk::Box)>>,
+    /// Counts what is under way for that part: only the newest answer is shown and opens it for taps again.
+    turn: Rc<Cell<u32>>,
 }
 
 #[allow(clippy::type_complexity)]
@@ -482,7 +484,7 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
     let pause_box = old_pause.filter(|(k, _)| *k == pause_key).map(|(_, b)| b).unwrap_or_else(|| vbox(0));
     col.append(&pause_box);
     seen.pause.replace(Some((pause_key, pause_box.clone())));
-    render_pause(win, &pause_box, pause_client);
+    render_pause(win, &pause_box, pause_client, &seen.turn);
     // Settings of a persistent client.
     if let Some(pc) = pc.clone() {
         let fl = pc.fields.clone();
@@ -836,13 +838,22 @@ fn upstreams_sheet(win: &Window, initial: Vec<String>, on: impl Fn(Vec<String>) 
 }
 
 /// Pause blocking for one client: an allow-everything rule for it with a comment holding the end time.
-/// (What is there stays until the server has answered.)
-fn render_pause(win: &Window, b: &gtk::Box, client: String) {
+/// What is there stays until the server has answered, but can't be tapped meanwhile.
+fn render_pause(win: &Window, b: &gtk::Box, client: String, turn: &Rc<Cell<u32>>) {
     let Some(api) = win.client() else { return };
-    let (w, b2) = (win.clone(), b.clone());
+    let_go(b);
+    b.set_sensitive(false);
+    let mine = turn.get().wrapping_add(1);
+    turn.set(mine);
+    let (w, b2, turn) = (win.clone(), b.clone(), turn.clone());
     rt::spawn_local(async move {
         let a2 = api.clone();
-        let Ok(now) = rt::run(async move { a2.user_rules().await }).await else { return };
+        let now = rt::run(async move { a2.user_rules().await }).await;
+        if turn.get() != mine {
+            return;
+        }
+        b2.set_sensitive(true);
+        let Ok(now) = now else { return };
         let until = rules::pause_until(&now, &client);
         let ro = w.read_only();
         clear(&b2);
@@ -851,10 +862,17 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
         }
         let g = group(Some(t("Pause")), Some(t("The pause is an allow-everything rule for this device in your custom rules, with a comment that holds the end time; AdCtrl removes both when the time is up. Blocked services, safe browsing and parental control are separate settings and keep working. If the phone is off or has no connection at that moment, the pause ends as soon as AdCtrl can reach the server again. If it still can't be ended after a few hours of trying, a notification tells you.")));
         let change = {
-            let (w, b3, client) = (w.clone(), b2.clone(), client.clone());
+            let (w, b3, client, busy) = (w.clone(), b2.clone(), client.clone(), Rc::new(Cell::new(false)));
             Rc::new(move |done: String, end: Option<i64>| {
                 let Some(api) = w.client() else { return };
-                let (w2, b4, c2) = (w.clone(), b3.clone(), client.clone());
+                // Two quick taps are one.
+                if busy.replace(true) {
+                    return;
+                }
+                let_go(&b3);
+                b3.set_sensitive(false);
+                turn.set(turn.get().wrapping_add(1));
+                let (w2, b4, c2, busy, turn) = (w.clone(), b3.clone(), client.clone(), busy.clone(), turn.clone());
                 let id = api.server.id.clone();
                 rt::spawn_local(async move {
                     let c3 = c2.clone();
@@ -884,7 +902,8 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
                         }
                         Err(e) => w2.toast_error(&e),
                     }
-                    render_pause(&w2, &b4, c2);
+                    busy.set(false);
+                    render_pause(&w2, &b4, c2, &turn);
                 });
             })
         };
