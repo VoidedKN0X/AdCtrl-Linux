@@ -353,12 +353,13 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
     let col = column();
     let page = crate::ui::you::sub_page(&key, &scrolled(&col));
     let state = Rc::new(RefCell::new((key, persistent)));
+    let seen: Seen = Rc::default();
     let render: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let r: Rc<dyn Fn()> = {
-        let (w, col, state, render, page) = (win.clone(), col.clone(), state.clone(), render.clone(), page.clone());
+        let (w, col, state, seen, render, page) = (win.clone(), col.clone(), state.clone(), seen.clone(), render.clone(), page.clone());
         Rc::new(move || {
             let me = render.borrow().clone().unwrap();
-            render_client(&w, &col, &page, &state, me);
+            render_client(&w, &col, &page, &state, &seen, me);
         })
     };
     render.replace(Some(r.clone()));
@@ -375,8 +376,12 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
     page
 }
 
+/// The client's newest queries, while its page is open: a page that is built again shows them at once. Without them
+/// it was shorter for a moment, and jumped up under your finger after every switch.
+type Seen = Rc<RefCell<Option<ops::RecentSample>>>;
+
 #[allow(clippy::type_complexity)]
-fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state: &Rc<RefCell<(String, bool)>>, again: Rc<dyn Fn()>) {
+fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state: &Rc<RefCell<(String, bool)>>, seen: &Seen, again: Rc<dyn Fn()>) {
     clear(col);
     let Some(d) = cached(win) else {
         col.append(&nothing_yet(win));
@@ -687,6 +692,35 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
     col.append(&label(t("\"Recently\" means the client's newest 500 queries in the query log. They're only read while this page is open and never stored on the phone."), &["caption", "dim-label"]));
     // What AdGuard Home knows (blocked and why, whois) and the recent sample.
     let Some(api) = win.client() else { return };
+    let fill = {
+        let (sample_row, tops) = (sample_row.clone(), tops.clone());
+        move |s: &ops::RecentSample| {
+            clear(&tops);
+            let pct = if s.total > 0 { fmt::percent(s.blocked as f64 / s.total as f64) } else { 0 };
+            sample_row.set_title(&plural(s.blocked as i64, "{n} blocked recently ({percent}%)", "{n} blocked recently ({percent}%)", &[("percent", &pct)]));
+            sample_row.set_subtitle(&plural(s.total as i64, "out of its newest {n} query", "out of its newest {n} queries", &[]));
+            sample_row.set_visible(true);
+            for (title, list, crit) in [(t("Most queried recently"), &s.top_domains, false), (t("Most blocked recently"), &s.top_blocked, true)] {
+                if list.is_empty() {
+                    continue;
+                }
+                let g = group(Some(title), None);
+                for (dmn, n) in list {
+                    let r = row(dmn, None, None);
+                    if crit {
+                        r.add_css_class("critical");
+                    }
+                    r.add_suffix(&nowrap(&fmt::count(*n as i64), &["data"]));
+                    g.add(&r);
+                }
+                tops.append(&g);
+            }
+        }
+    };
+    if let Some(s) = seen.borrow().as_ref() {
+        fill(s);
+    }
+    let seen = seen.clone();
     let (ids2, sid, w) = (ids.clone(), sample_id.clone(), win.clone());
     let can_block = !rules::blockable(&ids).is_empty();
     rt::spawn_local(async move {
@@ -710,25 +744,8 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
         }
         let Some(sid) = sid else { return };
         if let Ok(s) = rt::run(ops::recent(api, sid)).await {
-            let pct = if s.total > 0 { fmt::percent(s.blocked as f64 / s.total as f64) } else { 0 };
-            sample_row.set_title(&plural(s.blocked as i64, "{n} blocked recently ({percent}%)", "{n} blocked recently ({percent}%)", &[("percent", &pct)]));
-            sample_row.set_subtitle(&plural(s.total as i64, "out of its newest {n} query", "out of its newest {n} queries", &[]));
-            sample_row.set_visible(true);
-            for (title, list, crit) in [(t("Most queried recently"), &s.top_domains, false), (t("Most blocked recently"), &s.top_blocked, true)] {
-                if list.is_empty() {
-                    continue;
-                }
-                let g = group(Some(title), None);
-                for (dmn, n) in list {
-                    let r = row(dmn, None, None);
-                    if crit {
-                        r.add_css_class("critical");
-                    }
-                    r.add_suffix(&nowrap(&fmt::count(*n as i64), &["data"]));
-                    g.add(&r);
-                }
-                tops.append(&g);
-            }
+            fill(&s);
+            seen.replace(Some(s));
         }
         let _ = w;
     });
