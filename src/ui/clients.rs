@@ -382,18 +382,27 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
 struct Seen {
     /// The newest queries, with the server and the address they belong to: only shown for the same ones.
     queries: RefCell<Option<((String, String), ops::RecentSample)>>,
-    /// The "Pause" part, with the server and the client it belongs to.
-    pause: RefCell<Option<((String, String), gtk::Box)>>,
-    /// Counts what is under way for that part: only the newest answer is shown and opens it for taps again.
-    turn: Rc<Cell<u32>>,
+    pause: RefCell<Option<Rc<Pause>>>,
+}
+
+/// The "Pause" part of a client's page.
+struct Pause {
+    /// The server and the client it belongs to.
+    key: (String, String),
+    b: gtk::Box,
+    /// Counts what is under way: only the newest answer is shown and opens the part for taps again.
+    turn: Cell<u32>,
+    /// A change is on its way to the server: the part stays closed until that is done, also on a page that is built
+    /// again meanwhile, and two quick taps are one.
+    changing: Cell<bool>,
 }
 
 #[allow(clippy::type_complexity)]
 fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state: &Rc<RefCell<(String, bool)>>, seen: &Rc<Seen>, again: Rc<dyn Fn()>) {
     let old_pause = seen.pause.take();
-    if let Some((_, b)) = &old_pause {
-        let_go(b);
-        col.remove(b);
+    if let Some(p) = &old_pause {
+        let_go(&p.b);
+        col.remove(&p.b);
     }
     clear(col);
     let Some(d) = cached(win) else {
@@ -480,11 +489,13 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
     col.append(&tops);
     // Pause blocking for this device.
     let pause_client = if persistent { key.clone() } else { sample_id.clone().unwrap_or(key.clone()) };
-    let pause_key = (win.server().map(|s| s.id).unwrap_or_default(), pause_client.clone());
-    let pause_box = old_pause.filter(|(k, _)| *k == pause_key).map(|(_, b)| b).unwrap_or_else(|| vbox(0));
-    col.append(&pause_box);
-    seen.pause.replace(Some((pause_key, pause_box.clone())));
-    render_pause(win, &pause_box, pause_client, &seen.turn);
+    let pause_key = (win.server().map(|s| s.id).unwrap_or_default(), pause_client);
+    let pause = old_pause.filter(|p| p.key == pause_key).unwrap_or_else(|| {
+        Rc::new(Pause { key: pause_key, b: vbox(0), turn: Cell::default(), changing: Cell::default() })
+    });
+    col.append(&pause.b);
+    seen.pause.replace(Some(pause.clone()));
+    render_pause(win, &pause);
     // Settings of a persistent client.
     if let Some(pc) = pc.clone() {
         let fl = pc.fields.clone();
@@ -839,17 +850,21 @@ fn upstreams_sheet(win: &Window, initial: Vec<String>, on: impl Fn(Vec<String>) 
 
 /// Pause blocking for one client: an allow-everything rule for it with a comment holding the end time.
 /// What is there stays until the server has answered, but can't be tapped meanwhile.
-fn render_pause(win: &Window, b: &gtk::Box, client: String, turn: &Rc<Cell<u32>>) {
+fn render_pause(win: &Window, p: &Rc<Pause>) {
     let Some(api) = win.client() else { return };
-    let_go(b);
-    b.set_sensitive(false);
-    let mine = turn.get().wrapping_add(1);
-    turn.set(mine);
-    let (w, b2, turn) = (win.clone(), b.clone(), turn.clone());
+    let_go(&p.b);
+    p.b.set_sensitive(false);
+    if p.changing.get() {
+        // (Its end draws the part.)
+        return;
+    }
+    let mine = p.turn.get().wrapping_add(1);
+    p.turn.set(mine);
+    let (w, p, b2, client) = (win.clone(), p.clone(), p.b.clone(), p.key.1.clone());
     rt::spawn_local(async move {
         let a2 = api.clone();
         let now = rt::run(async move { a2.user_rules().await }).await;
-        if turn.get() != mine {
+        if p.turn.get() != mine {
             return;
         }
         b2.set_sensitive(true);
@@ -862,17 +877,16 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String, turn: &Rc<Cell<u32>>
         }
         let g = group(Some(t("Pause")), Some(t("The pause is an allow-everything rule for this device in your custom rules, with a comment that holds the end time; AdCtrl removes both when the time is up. Blocked services, safe browsing and parental control are separate settings and keep working. If the phone is off or has no connection at that moment, the pause ends as soon as AdCtrl can reach the server again. If it still can't be ended after a few hours of trying, a notification tells you.")));
         let change = {
-            let (w, b3, client, busy) = (w.clone(), b2.clone(), client.clone(), Rc::new(Cell::new(false)));
+            let (w, p, client) = (w.clone(), p.clone(), client.clone());
             Rc::new(move |done: String, end: Option<i64>| {
                 let Some(api) = w.client() else { return };
-                // Two quick taps are one.
-                if busy.replace(true) {
+                if p.changing.replace(true) {
                     return;
                 }
-                let_go(&b3);
-                b3.set_sensitive(false);
-                turn.set(turn.get().wrapping_add(1));
-                let (w2, b4, c2, busy, turn) = (w.clone(), b3.clone(), client.clone(), busy.clone(), turn.clone());
+                let_go(&p.b);
+                p.b.set_sensitive(false);
+                p.turn.set(p.turn.get().wrapping_add(1));
+                let (w2, p, c2) = (w.clone(), p.clone(), client.clone());
                 let id = api.server.id.clone();
                 rt::spawn_local(async move {
                     let c3 = c2.clone();
@@ -902,8 +916,8 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String, turn: &Rc<Cell<u32>>
                         }
                         Err(e) => w2.toast_error(&e),
                     }
-                    busy.set(false);
-                    render_pause(&w2, &b4, c2, &turn);
+                    p.changing.set(false);
+                    render_pause(&w2, &p);
                 });
             })
         };
