@@ -38,6 +38,14 @@ pub enum AghError {
     Cancelled,
     /// This AdGuard Home can't pause protection for a set time.
     TimedPauseUnsupported,
+    /// AdGuard Home answered without something AdCtrl has to know before a change. That is never taken for "empty".
+    Incomplete,
+    /// What the change is about was removed or renamed on the server meanwhile; nothing was changed.
+    Gone,
+    /// Only listed clients may use AdGuard Home and this is the last one: without it the list is empty, and then everybody may.
+    LastAllowed,
+    /// The custom rules aren't the ones the editor was opened with any more; nothing was saved.
+    RulesChanged,
     /// The keyring, which keeps the password, didn't answer; nothing was sent.
     Keyring,
     /// Any other error status, with AdGuard Home's text.
@@ -93,6 +101,10 @@ impl AghError {
             AghError::Cancelled => t("Cancelled: the change wasn't confirmed with your fingerprint or app PIN, so nothing was sent.").into(),
             AghError::Keyring => t("This phone's keyring isn't answering, so the password of this server can't be read. It's still there. Try again.").to_string(),
             AghError::TimedPauseUnsupported => f("{host} can't pause protection for a set time. Choose \"Until I turn it back on\" instead.", &[("host", &host)]),
+            AghError::Incomplete => f("{host} gave an incomplete answer, so nothing was changed.", &[("host", &host)]),
+            AghError::Gone => t("This was removed or renamed on the server meanwhile. Nothing was changed.").into(),
+            AghError::LastAllowed => t("This is the only client that may use AdGuard Home. Without it the list would be empty, and then every device could use AdGuard Home. Nothing was changed.").into(),
+            AghError::RulesChanged => t("The rules on the server have changed").into(),
             AghError::Server(code, _) => f("AdGuard Home returned an error ({code}).", &[("code", code)]),
         };
         let detail = match self {
@@ -107,7 +119,7 @@ impl AghError {
 
     /// Errors that say something about the whole connection (shown in the banner).
     pub fn affects_connection(&self) -> bool {
-        !matches!(self, AghError::NoAnswer | AghError::ReadOnly | AghError::Cancelled | AghError::Server(..) | AghError::Forbidden(_) | AghError::TimedPauseUnsupported)
+        !matches!(self, AghError::NoAnswer | AghError::ReadOnly | AghError::Cancelled | AghError::Server(..) | AghError::Forbidden(_) | AghError::TimedPauseUnsupported | AghError::Incomplete | AghError::Gone | AghError::LastAllowed | AghError::RulesChanged)
     }
 }
 

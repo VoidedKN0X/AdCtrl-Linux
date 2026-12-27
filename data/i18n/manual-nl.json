@@ -1,4 +1,11 @@
 {
+"{host} gave an incomplete answer, so nothing was changed.": "{host} gaf een onvolledig antwoord, dus er is niets veranderd.",
+"This is the only client that may use AdGuard Home. Without it the list would be empty, and then every device could use AdGuard Home. Nothing was changed.": "Dit is de enige client die AdGuard Home mag gebruiken. Zonder deze is de lijst leeg, en dan kan elk apparaat AdGuard Home gebruiken. Er is niets veranderd.",
+"This was removed or renamed on the server meanwhile. Nothing was changed.": "Dit is intussen op de server verwijderd of hernoemd. Er is niets veranderd.",
+"The rules on the server have changed": "De regels op de server zijn veranderd",
+"Somebody or something else changed the custom rules since you began editing. Nothing was saved, and your text is still here.\n\nLoad the server's rules to start again from those; your text is then gone. Or keep your text: when you save again, AdCtrl first shows every line that would be added and removed.": "Iemand of iets anders heeft de eigen regels veranderd sinds je begon te bewerken. Er is niets opgeslagen en je tekst staat er nog.\n\nLaad de regels van de server om daarmee opnieuw te beginnen; je tekst is dan weg. Of houd je tekst: als je opnieuw opslaat, toont AdCtrl eerst elke regel die erbij komt en verdwijnt.",
+"Load the server's rules": "De regels van de server laden",
+"Keep my text": "Mijn tekst houden",
 "GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-VRIJ · ZONDER TELEMETRIE · ARM64",
 "4194304 is 4 MB, AdGuard Home's default. 0 keeps the TTL the upstream gave.": "4194304 is 4 MB, de standaard van AdGuard Home. 0 behoudt de TTL die de upstream gaf.",
 "AdCtrl keeps running in the background while these checks are on, and starts with your phone. They only talk to your own AdGuard Home servers. With the app lock on, your server passwords stay usable in the background while these checks are on (see Privacy and security).": "AdCtrl blijft op de achtergrond draaien zolang deze controles aan staan, en start mee met je telefoon. Ze praten alleen met je eigen AdGuard Home-servers. Met de app-vergrendeling aan blijven je serverwachtwoorden op de achtergrond bruikbaar zolang deze controles aan staan (zie Privacy en beveiliging).",

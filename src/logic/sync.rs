@@ -106,16 +106,17 @@ fn normalize_client(raw: &Map<String, Value>) -> Map<String, Value> {
     raw.iter().filter(|(k, v)| !OUTPUT_ONLY.contains(&k.as_str()) && !v.is_null()).map(|(k, v)| (k.clone(), v.clone())).collect()
 }
 
+/// Reads everything a copy compares from one server. A part that is missing isn't "none": copying that would empty the other server.
 pub async fn read_snapshot(api: &AghClient, version: &AghVersion) -> Result<ServerSnapshot, AghError> {
-    let f: FilteringStatus = api.get("filtering/status", &[]).await?;
-    let rewrites: Vec<Rewrite> = crate::api::client::decode(api.get_value("rewrite/list", &[]).await?).unwrap_or_default();
-    let rewrites_enabled = if version.rewrite_toggle() { Some(api.get::<EnabledStatus>("rewrite/settings", &[]).await?.enabled) } else { None };
-    let services: BlockedServicesConfig = api.get("blocked_services/get", &[]).await?;
-    let sb = api.get::<EnabledStatus>("safebrowsing/status", &[]).await?.enabled;
-    let pc = api.get::<EnabledStatus>("parental/status", &[]).await?.enabled;
-    let ss: SafeSearch = api.get("safesearch/status", &[]).await?;
+    let f: FilteringStatus = api.get_all_of("filtering/status", &["enabled", "interval", "filters", "whitelist_filters", "user_rules"]).await?;
+    let rewrites: Vec<Rewrite> = crate::api::client::decode(api.get_value("rewrite/list", &[]).await?)?;
+    let rewrites_enabled = if version.rewrite_toggle() { Some(api.get_all_of::<EnabledStatus>("rewrite/settings", &["enabled"]).await?.enabled) } else { None };
+    let services: BlockedServicesConfig = api.get_all_of("blocked_services/get", &["ids"]).await?;
+    let sb = api.get_all_of::<EnabledStatus>("safebrowsing/status", &["enabled"]).await?.enabled;
+    let pc = api.get_all_of::<EnabledStatus>("parental/status", &["enabled"]).await?.enabled;
+    let ss: SafeSearch = api.get_all_of("safesearch/status", &["enabled"]).await?;
     let clients = api
-        .get::<ClientsResponse>("clients", &[])
+        .get_all_of::<ClientsResponse>("clients", &["clients"])
         .await?
         .clients
         .into_iter()
@@ -283,7 +284,8 @@ pub async fn apply(plan: &SyncPlan, api: &AghClient, version: &AghVersion, progr
     if let Some(r) = &plan.rules {
         step!(SyncPart::Rules, "", async {
             // The target's client pauses as they are right now.
-            let current = api.get::<FilteringStatus>("filtering/status", &[]).await?.user_rules;
+            api.before_change().await?;
+            let current = api.user_rules().await?;
             let wanted = rules::rules_for_copy(r, &current);
             api.post("filtering/set_rules", Some(rules::set_rules_body(&wanted))).await
         });

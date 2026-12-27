@@ -1,4 +1,11 @@
 {
+"{host} gave an incomplete answer, so nothing was changed.": "{host} hat unvollständig geantwortet, daher wurde nichts geändert.",
+"This is the only client that may use AdGuard Home. Without it the list would be empty, and then every device could use AdGuard Home. Nothing was changed.": "Das ist der einzige Client, der AdGuard Home nutzen darf. Ohne ihn wäre die Liste leer, und dann könnte jedes Gerät AdGuard Home nutzen. Es wurde nichts geändert.",
+"This was removed or renamed on the server meanwhile. Nothing was changed.": "Das wurde inzwischen auf dem Server entfernt oder umbenannt. Es wurde nichts geändert.",
+"The rules on the server have changed": "Die Regeln auf dem Server haben sich geändert",
+"Somebody or something else changed the custom rules since you began editing. Nothing was saved, and your text is still here.\n\nLoad the server's rules to start again from those; your text is then gone. Or keep your text: when you save again, AdCtrl first shows every line that would be added and removed.": "Jemand oder etwas anderes hat die eigenen Regeln geändert, seit du mit dem Bearbeiten begonnen hast. Es wurde nichts gespeichert, und dein Text ist noch da.\n\nLade die Regeln vom Server, um damit neu zu beginnen; dein Text ist dann weg. Oder behalte deinen Text: Wenn du wieder speicherst, zeigt AdCtrl zuerst jede Zeile, die dazukommt und wegfällt.",
+"Load the server's rules": "Regeln vom Server laden",
+"Keep my text": "Meinen Text behalten",
 "This phone's keyring didn't answer, so nothing was changed. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
 "This phone's keyring isn't answering, so the password of this server can't be read. It's still there. Try again.": "Der Schlüsselbund dieses Telefons antwortet nicht, daher kann das Passwort dieses Servers nicht gelesen werden. Es ist noch da. Versuche es erneut.",
 "This phone's keyring didn't answer, so the lock is still on. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher ist die Sperre noch an. Versuche es erneut.",

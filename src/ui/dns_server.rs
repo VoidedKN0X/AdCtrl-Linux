@@ -270,14 +270,14 @@ fn build(win: &Window, col: &gtk::Box, d: DnsServer) {
     let (w, form2, col2) = (win.clone(), Rc::downgrade(&form), col.clone());
     form.save.connect_clicked(move |_| {
         let Some(form) = form2.upgrade() else { return };
-        let changes = form.now.borrow().changes(&form.loaded);
+        let (changes, was) = (form.now.borrow().changes(&form.loaded), form.loaded.ratelimit_whitelist.clone().unwrap_or_default());
         let name = w.server().map(|s| s.name).unwrap_or_default();
         let (w2, col3) = (w.clone(), col2.clone());
         confirm(w.widget(), t("Apply DNS settings?"), &f("AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does.", &[("server", &name)]), t("Apply"), false, move || {
             let Some(api) = w2.client() else { return };
-            let (w3, c4, body) = (w2.clone(), col3.clone(), Value::Object(changes.clone()));
+            let (w3, c4, changes, was) = (w2.clone(), col3.clone(), changes.clone(), was.clone());
             rt::spawn_local(async move {
-                match rt::run(async move { api.post("dns_config", Some(body)).await }).await {
+                match rt::run(crate::logic::ops::apply_dns_server(api, changes, was)).await {
                     Ok(_) => {
                         w3.toast(t("DNS settings saved"));
                         load(&w3, &c4).await;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! AdGuard Home's REST API (/control/…), as the Android app uses it (data/api).
 
+pub mod careful;
 pub mod client;
 pub mod error;
 pub mod models;

@@ -811,8 +811,8 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
     let (w, b2) = (win.clone(), b.clone());
     rt::spawn_local(async move {
         let a2 = api.clone();
-        let Ok(fs) = rt::run(async move { a2.get::<FilteringStatus>("filtering/status", &[]).await }).await else { return };
-        let until = rules::pause_until(&fs.user_rules, &client);
+        let Ok(now) = rt::run(async move { a2.user_rules().await }).await else { return };
+        let until = rules::pause_until(&now, &client);
         let ro = w.read_only();
         if until.is_none() && ro {
             return;
@@ -829,7 +829,8 @@ fn render_pause(win: &Window, b: &gtk::Box, client: String) {
                     let id2 = id.clone();
                     let r = rt::run(async move {
                         // Read again right before writing, so nothing that changed elsewhere is lost.
-                        let current = api.get::<FilteringStatus>("filtering/status", &[]).await?.user_rules;
+                        api.before_change().await?;
+                        let current = api.user_rules().await?;
                         let updated = match end {
                             Some(e) => {
                                 // The pause-end job must be able to sign in even when the password is sealed later.

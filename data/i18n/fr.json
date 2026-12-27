@@ -1,4 +1,11 @@
 {
+"{host} gave an incomplete answer, so nothing was changed.": "{host} a donné une réponse incomplète : rien n’a été modifié.",
+"This is the only client that may use AdGuard Home. Without it the list would be empty, and then every device could use AdGuard Home. Nothing was changed.": "C’est le seul client autorisé à utiliser AdGuard Home. Sans lui, la liste serait vide et tous les appareils pourraient utiliser AdGuard Home. Rien n’a été modifié.",
+"This was removed or renamed on the server meanwhile. Nothing was changed.": "Cet élément a été supprimé ou renommé sur le serveur entre-temps. Rien n’a été modifié.",
+"The rules on the server have changed": "Les règles ont changé sur le serveur",
+"Somebody or something else changed the custom rules since you began editing. Nothing was saved, and your text is still here.\n\nLoad the server's rules to start again from those; your text is then gone. Or keep your text: when you save again, AdCtrl first shows every line that would be added and removed.": "Quelqu’un ou autre chose a modifié les règles personnalisées depuis le début de votre modification. Rien n’a été enregistré et votre texte est toujours là.\n\nChargez les règles du serveur pour repartir de celles-ci ; votre texte est alors perdu. Ou gardez votre texte : au prochain enregistrement, AdCtrl montre d’abord chaque ligne ajoutée et supprimée.",
+"Load the server's rules": "Charger les règles du serveur",
+"Keep my text": "Garder mon texte",
 "This phone's keyring didn't answer, so nothing was changed. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, rien n'a donc été modifié. Réessayez.",
 "This phone's keyring isn't answering, so the password of this server can't be read. It's still there. Try again.": "Le trousseau de clés de ce téléphone ne répond pas, le mot de passe de ce serveur ne peut donc pas être lu. Il est toujours là. Réessayez.",
 "This phone's keyring didn't answer, so the lock is still on. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le verrouillage est donc toujours actif. Réessayez.",

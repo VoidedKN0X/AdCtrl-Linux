@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use crate::api::models::{CheckHostResult, FilteringStatus};
+use crate::api::models::CheckHostResult;
 use crate::api::{AghClient, AghError};
 use crate::data::servers::Server;
 use crate::logic::rules::{self, RuleChange};
@@ -49,10 +49,6 @@ async fn check(api: &AghClient, host: &str, client: Option<&str>, qtype: Option<
     api.get("filtering/check_host", &q).await
 }
 
-async fn current_rules(api: &AghClient) -> Result<Vec<String>, AghError> {
-    Ok(api.get::<FilteringStatus>("filtering/status", &[]).await?.user_rules)
-}
-
 async fn set_rules(api: &AghClient, list: &[String]) -> Result<(), AghError> {
     api.post("filtering/set_rules", Some(rules::set_rules_body(list))).await.map(|_| ())
 }
@@ -70,7 +66,7 @@ async fn opposing_on(api: &AghClient, block: bool, new_rule: Option<&str>, resul
         .filter(|t| if block { rules::is_allow_rule(t) } else { !rules::is_allow_rule(t) })
         .collect();
     if let Some(n) = new_rule {
-        for o in rules::opposites(&current_rules(api).await?, n) {
+        for o in rules::opposites(&api.user_rules().await?, n) {
             if !out.contains(&o) {
                 out.push(o);
             }
@@ -86,7 +82,8 @@ pub async fn opposing(api: AghClient, block: bool, host: String, client: Option<
 }
 
 async fn add_rule(api: &AghClient, rule: &str) -> Result<Option<RuleChange>, AghError> {
-    let Some(updated) = rules::append(&current_rules(api).await?, rule) else { return Ok(None) };
+    api.before_change().await?;
+    let Some(updated) = rules::append(&api.user_rules().await?, rule) else { return Ok(None) };
     set_rules(api, &updated).await?;
     Ok(Some(RuleChange { added: vec![rule.trim().to_string()], removed: vec![] }))
 }
@@ -105,7 +102,8 @@ async fn apply_on(api: &AghClient, block: bool, host: &str, client: Option<&str>
             None => (RuleOutcome::Already, RuleChange::default()),
         });
     }
-    let (kept, removed) = rules::remove(&current_rules(api).await?, &remove);
+    api.before_change().await?;
+    let (kept, removed) = rules::remove(&api.user_rules().await?, &remove);
     set_rules(api, &kept).await?;
     for _ in 0..10 {
         tokio::time::sleep(Duration::from_millis(400)).await;
@@ -147,7 +145,8 @@ pub async fn undo(result: RuleResult) -> Vec<(Server, AghError)> {
         let Some((_, change)) = result.changes.iter().find(|(id, c)| *id == s.id && !c.is_empty()) else { continue };
         let api = AghClient::ui(s);
         let r = async {
-            let cur = current_rules(&api).await?;
+            api.before_change().await?;
+            let cur = api.user_rules().await?;
             let restored = rules::undo(&cur, change);
             if restored != cur {
                 set_rules(&api, &restored).await?;

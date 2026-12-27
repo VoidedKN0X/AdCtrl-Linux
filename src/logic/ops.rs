@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use crate::api::careful::{self, as_object, texts};
 use crate::api::client::decode;
 use crate::api::models::*;
 use crate::api::{AghClient, AghError, AghVersion};
@@ -203,8 +204,8 @@ fn read_client(raw: Map<String, Value>) -> Option<PersistentClient> {
 }
 
 pub async fn load_clients(api: AghClient) -> Result<ClientsData, AghError> {
-    let c: ClientsResponse = api.get("clients", &[]).await?;
-    let access: AccessList = api.get("access/list", &[]).await?;
+    let c: ClientsResponse = api.get_all_of("clients", &["clients"]).await?;
+    let access: AccessList = api.get_all_of("access/list", &ACCESS).await?;
     let mut persistent: Vec<PersistentClient> = c.clients.into_iter().filter_map(read_client).collect();
     persistent.sort_by_key(|p| p.fields.name.to_lowercase());
     let mut runtime = c.auto_clients;
@@ -261,18 +262,20 @@ pub async fn add_client(api: AghClient, fields: ClientFields) -> Result<(), AghE
     api.post("clients/add", Some(serde_json::to_value(&fields).unwrap_or_default())).await.map(|_| ())
 }
 
-/// Changes a persistent client: only the keys AdCtrl models are replaced in the server's own JSON.
+/// Changes a persistent client: what `updated` has other than the client as shown goes into the server's own
+/// JSON for it, read again just before, so every other setting stays exactly as it is there.
 pub async fn update_client(api: AghClient, client: PersistentClient, updated: ClientFields) -> Result<(), AghError> {
-    let mut data = client.raw.clone();
-    for k in ["disallowed", "disallowed_rule", "whois_info"] {
-        data.remove(k);
-    }
-    if let Value::Object(patch) = serde_json::to_value(&updated).unwrap_or_default() {
-        for (k, v) in patch {
-            data.insert(k, v);
-        }
-    }
-    api.post("clients/update", Some(json!({"name": client.fields.name, "data": Value::Object(data)}))).await.map(|_| ())
+    api.before_change().await?;
+    let now = api.get_all_of::<ClientsResponse>("clients", &["clients"]).await?.clients;
+    let name = client.fields.name.clone();
+    let data = client_now(now, &client.fields, &updated)?;
+    api.post("clients/update", Some(json!({"name": name, "data": Value::Object(data)}))).await.map(|_| ())
+}
+
+fn client_now(now: Vec<Map<String, Value>>, was: &ClientFields, new: &ClientFields) -> Result<Map<String, Value>, AghError> {
+    let mut m = now.into_iter().find(|m| m.get("name").and_then(|n| n.as_str()) == Some(was.name.as_str())).ok_or(AghError::Gone)?;
+    m.retain(|k, _| !["disallowed", "disallowed_rule", "whois_info"].contains(&k.as_str()));
+    Ok(careful::objects(&as_object(was), &as_object(new), &m))
 }
 
 pub async fn delete_client(api: AghClient, name: String) -> Result<(), AghError> {
@@ -285,27 +288,27 @@ pub async fn set_client_blocked(api: AghClient, ids: Vec<String>, block: bool) -
     if usable.is_empty() {
         return Ok(());
     }
-    let mut a: AccessList = api.get("access/list", &[]).await?;
-    if a.allowlist_mode() {
-        if block {
-            a.allowed_clients.retain(|x| !usable.contains(x));
-        } else {
-            for u in &usable {
-                if !a.allowed_clients.contains(u) {
-                    a.allowed_clients.push(u.clone());
-                }
-            }
-        }
-    } else if block {
-        for u in &usable {
-            if !a.disallowed_clients.contains(u) {
-                a.disallowed_clients.push(u.clone());
-            }
-        }
-    } else {
-        a.disallowed_clients.retain(|x| !usable.contains(x));
+    api.before_change().await?;
+    let mut now = api.get_whole("access/list", &ACCESS).await?;
+    let (key, list) = access_change(&decode(Value::Object(now.clone()))?, &usable, block)?;
+    now.insert(key.into(), json!(list));
+    api.post("access/set", Some(Value::Object(now))).await.map(|_| ())
+}
+
+/// The three lists of access/set: AdGuard Home replaces all of them.
+const ACCESS: [&str; 3] = ["allowed_clients", "disallowed_clients", "blocked_hosts"];
+
+/// The list of access/set to replace, and what it becomes.
+fn access_change(a: &AccessList, ids: &[String], block: bool) -> Result<(&'static str, Vec<String>), AghError> {
+    let without = |l: &[String]| l.iter().filter(|x| !ids.contains(x)).cloned().collect::<Vec<_>>();
+    let with = |l: &[String]| l.iter().cloned().chain(ids.iter().filter(|x| !l.contains(x)).cloned()).collect::<Vec<_>>();
+    if !a.allowlist_mode() {
+        return Ok(("disallowed_clients", if block { with(&a.disallowed_clients) } else { without(&a.disallowed_clients) }));
     }
-    api.post("access/set", Some(serde_json::to_value(&a).unwrap_or_default())).await.map(|_| ())
+    match if block { without(&a.allowed_clients) } else { with(&a.allowed_clients) } {
+        l if l.is_empty() => Err(AghError::LastAllowed),
+        l => Ok(("allowed_clients", l)),
+    }
 }
 
 // ---------- DNS settings ----------
@@ -346,28 +349,68 @@ pub struct DnsEdit {
     pub optimistic: bool,
 }
 
-pub async fn apply_dns(api: AghClient, e: DnsEdit) -> Result<(), AghError> {
-    let v = api.version();
+/// The lists that aren't as `was` any more, by their name in dns_info and dns_config: what they were and what they are to be.
+fn dns_lists(e: &DnsEdit, was: &DnsEdit) -> Vec<(&'static str, Vec<String>, Vec<String>)> {
+    [("upstream_dns", &was.upstreams, &e.upstreams), ("bootstrap_dns", &was.bootstrap, &e.bootstrap), ("fallback_dns", &was.fallback, &e.fallback), ("local_ptr_upstreams", &was.private_rdns, &e.private_rdns)]
+        .into_iter()
+        // An empty list of upstreams is only possible when the server reads them from a file: leave it as it is.
+        .filter(|(k, _, new)| *k != "upstream_dns" || !new.is_empty())
+        .map(|(k, was, new)| (k, clean(was), new.clone()))
+        .filter(|(_, was, new)| was != new)
+        .collect()
+}
+
+fn clean(lines: &[String]) -> Vec<String> {
+    crate::logic::syntax::upstream_lines(&lines.join("\n"))
+}
+
+/// The dns_config fields that `e` has other than `was`, with the lists made from those in `now`, the server's dns_info.
+fn dns_changes(e: &DnsEdit, was: &DnsEdit, now: &Map<String, Value>, v: &AghVersion) -> Result<Map<String, Value>, AghError> {
     let mut b = Map::new();
-    if !e.upstreams.is_empty() {
-        b.insert("upstream_dns".into(), json!(e.upstreams));
+    for (k, old, new) in dns_lists(e, was) {
+        b.insert(k.into(), json!(careful::list(&old, &new, &clean(&texts(now, k)?))));
     }
-    b.insert("bootstrap_dns".into(), json!(e.bootstrap));
-    b.insert("fallback_dns".into(), json!(e.fallback));
-    b.insert("local_ptr_upstreams".into(), json!(e.private_rdns));
-    b.insert("use_private_ptr_resolvers".into(), json!(e.use_private_rdns));
-    let mode = if e.mode == UpstreamMode::LoadBalance && !v.load_balance_mode() { "" } else { e.mode.api() };
-    b.insert("upstream_mode".into(), json!(mode));
+    let mut put = |k: &str, differs: bool, v: Value| {
+        if differs {
+            b.insert(k.into(), v);
+        }
+    };
+    put("use_private_ptr_resolvers", e.use_private_rdns != was.use_private_rdns, json!(e.use_private_rdns));
+    put("upstream_mode", e.mode != was.mode, json!(if e.mode == UpstreamMode::LoadBalance && !v.load_balance_mode() { "" } else { e.mode.api() }));
     if v.cache_toggle() {
-        b.insert("cache_enabled".into(), json!(e.cache_enabled));
-        b.insert("cache_size".into(), json!(e.cache_size));
+        put("cache_enabled", e.cache_enabled != was.cache_enabled, json!(e.cache_enabled));
+        put("cache_size", e.cache_size != was.cache_size, json!(e.cache_size));
     } else {
-        b.insert("cache_size".into(), json!(if e.cache_enabled { e.cache_size } else { 0 }));
+        // Before 0.107.64 a size of 0 is what turns the cache off.
+        put("cache_size", (e.cache_enabled, e.cache_size) != (was.cache_enabled, was.cache_size), json!(if e.cache_enabled { e.cache_size } else { 0 }));
     }
-    b.insert("cache_ttl_min".into(), json!(e.ttl_min));
-    b.insert("cache_ttl_max".into(), json!(e.ttl_max));
-    b.insert("cache_optimistic".into(), json!(e.optimistic));
-    api.post("dns_config", Some(Value::Object(b))).await.map(|_| ())
+    put("cache_ttl_min", e.ttl_min != was.ttl_min, json!(e.ttl_min));
+    put("cache_ttl_max", e.ttl_max != was.ttl_max, json!(e.ttl_max));
+    put("cache_optimistic", e.optimistic != was.optimistic, json!(e.optimistic));
+    Ok(b)
+}
+
+/// Sends only what differs from `was`, the settings the page was filled with; everything else stays as it is.
+pub async fn apply_dns(api: AghClient, e: DnsEdit, was: DnsEdit) -> Result<(), AghError> {
+    api.before_change().await?;
+    let lists: Vec<&str> = dns_lists(&e, &was).iter().map(|l| l.0).collect();
+    // A list goes as a whole: the change is made to the one the server has now.
+    let now = if lists.is_empty() { Map::new() } else { api.get_whole("dns_info", &lists).await? };
+    let body = dns_changes(&e, &was, &now, &api.version())?;
+    if body.is_empty() { Ok(()) } else { api.post("dns_config", Some(Value::Object(body))).await.map(|_| ()) }
+}
+
+/// Sends `changes` of the page "DNS server"; the list of addresses that are never limited goes as a whole, so
+/// the change from `was` is made to the one the server has now.
+pub async fn apply_dns_server(api: AghClient, mut changes: Map<String, Value>, was: Vec<String>) -> Result<(), AghError> {
+    const K: &str = "ratelimit_whitelist";
+    api.before_change().await?;
+    if changes.contains_key(K) {
+        let now = texts(&api.get_whole("dns_info", &[K]).await?, K)?;
+        let new = texts(&changes, K)?;
+        changes.insert(K.into(), json!(careful::list(&was, &new, &now)));
+    }
+    api.post("dns_config", Some(Value::Object(changes))).await.map(|_| ())
 }
 
 /// test_upstream_dns with the settings as typed. Only tests, so it works in read-only mode too.
@@ -394,29 +437,154 @@ pub async fn test_dns(api: AghClient, e: DnsEdit) -> Result<Vec<UpstreamTest>, A
     })
 }
 
-/// Changes one retention config, keeping everything else (the ignored domains) as it is.
-pub async fn set_retention(api: AghClient, which: &'static str, enabled: bool, interval: i64, anonymize: Option<bool>) -> Result<(), AghError> {
-    let mut m = match api.get_value(&format!("{which}/config"), &[]).await? {
-        Value::Object(m) => m,
-        _ => Map::new(),
+/// Changes one of the two retention configs, only what is given: the ignored domains and the rest stay exactly as they are.
+pub async fn set_retention(api: AghClient, which: &'static str, enabled: Option<bool>, interval: Option<i64>, anonymize: Option<bool>) -> Result<(), AghError> {
+    api.before_change().await?;
+    let keys: &[&str] = if which == "querylog" { &["enabled", "interval", "ignored", "anonymize_client_ip"] } else { &["enabled", "interval", "ignored"] };
+    let now = api.get_whole(&format!("{which}/config"), keys).await?;
+    api.put(&format!("{which}/config/update"), Some(Value::Object(retention(now, enabled, interval, anonymize)?))).await.map(|_| ())
+}
+
+/// AdGuard Home doesn't take null for "no ignored domains".
+fn retention(mut now: Map<String, Value>, enabled: Option<bool>, interval: Option<i64>, anonymize: Option<bool>) -> Result<Map<String, Value>, AghError> {
+    let ignored = texts(&now, "ignored")?;
+    now.insert("ignored".into(), json!(ignored));
+    for (k, v) in [("enabled", enabled.map(Value::from)), ("interval", interval.map(Value::from)), ("anonymize_client_ip", anonymize.map(Value::from))] {
+        if let Some(v) = v {
+            now.insert(k.into(), v);
+        }
+    }
+    Ok(now)
+}
+
+// ---------- Filters ----------
+
+/// Filtering on or off, or the update interval. AdGuard Home takes both together: the other one goes as the server has it.
+pub async fn set_filtering(api: AghClient, enabled: Option<bool>, interval: Option<i64>) -> Result<(), AghError> {
+    api.before_change().await?;
+    let now: FilteringStatus = api.get_all_of("filtering/status", &["enabled", "interval"]).await?;
+    api.post("filtering/config", Some(json!({"enabled": enabled.unwrap_or(now.enabled), "interval": interval.unwrap_or(now.interval)}))).await.map(|_| ())
+}
+
+/// Changes a list's name, address or on/off (`url` is its current address); what isn't given stays as the server has it.
+pub async fn set_list(api: AghClient, url: String, allow: bool, enabled: Option<bool>, name: Option<String>, new_url: Option<String>) -> Result<(), AghError> {
+    api.before_change().await?;
+    let f: FilteringStatus = api.get_all_of("filtering/status", &["filters", "whitelist_filters"]).await?;
+    let now = if allow { f.whitelist_filters } else { f.filters }.into_iter().find(|l| l.url == url).ok_or(AghError::Gone)?;
+    let data = json!({"enabled": enabled.unwrap_or(now.enabled), "name": name.unwrap_or(now.name), "url": new_url.unwrap_or(now.url)});
+    api.post("filtering/set_url", Some(json!({"url": url, "whitelist": allow, "data": data}))).await.map(|_| ())
+}
+
+/// Replaces the custom rules (AdGuard Home always takes the whole list), unless they aren't `from` any more,
+/// the ones the edit began with: a rule added on the Queries page or in a browser would be gone.
+pub async fn save_rules(api: AghClient, from: Vec<String>, new: Vec<String>) -> Result<(), AghError> {
+    api.before_change().await?;
+    if api.user_rules().await? != from {
+        return Err(AghError::RulesChanged);
+    }
+    api.post("filtering/set_rules", Some(rules::set_rules_body(&new))).await.map(|_| ())
+}
+
+/// Blocks or allows one service; the others stay as the server has them.
+pub async fn set_service(api: AghClient, id: String, blocked: bool) -> Result<(), AghError> {
+    api.before_change().await?;
+    let mut now = api.get_whole("blocked_services/get", &["ids"]).await?;
+    let mut ids = texts(&now, "ids")?;
+    ids.retain(|x| *x != id);
+    if blocked {
+        ids.push(id);
+    }
+    now.insert("ids".into(), json!(ids));
+    api.put("blocked_services/update", Some(Value::Object(now))).await.map(|_| ())
+}
+
+/// Changes the days and the time zone that differ from `was`, the schedule shown.
+pub async fn set_schedule(api: AghClient, was: PauseSchedule, new: PauseSchedule) -> Result<(), AghError> {
+    api.before_change().await?;
+    let mut now = api.get_whole("blocked_services/get", &["ids"]).await?;
+    texts(&now, "ids")?;
+    let there = match now.get("schedule") {
+        Some(Value::Object(m)) => m.clone(),
+        None | Some(Value::Null) => as_object(&PauseSchedule::default()),
+        _ => return Err(AghError::Incomplete),
     };
-    m.insert("enabled".into(), json!(enabled));
-    m.insert("interval".into(), json!(interval));
-    if let Some(a) = anonymize {
-        m.insert("anonymize_client_ip".into(), json!(a));
-    }
-    if !m.get("ignored").map(|v| v.is_array()).unwrap_or(false) {
-        m.insert("ignored".into(), json!([]));
-    }
-    api.put(&format!("{which}/config/update"), Some(Value::Object(m))).await.map(|_| ())
+    now.insert("schedule".into(), Value::Object(careful::objects(&as_object(&was), &as_object(&new), &there)));
+    api.put("blocked_services/update", Some(Value::Object(now))).await.map(|_| ())
+}
+
+/// Changes what differs from `was`, the settings shown.
+pub async fn set_safe_search(api: AghClient, was: SafeSearch, new: SafeSearch) -> Result<(), AghError> {
+    api.before_change().await?;
+    let now = api.get_whole("safesearch/status", &["enabled"]).await?;
+    api.put("safesearch/settings", Some(Value::Object(careful::objects(&as_object(&was), &as_object(&new), &now)))).await.map(|_| ())
 }
 
 /// Deletes the client pauses that have ended (one read; one write only when needed). Returns the next end.
 pub async fn end_client_pauses(api: &AghClient) -> Result<Option<i64>, AghError> {
-    let rules_now = api.get::<FilteringStatus>("filtering/status", &[]).await?.user_rules;
+    let rules_now = api.user_rules().await?;
     let cleaned = rules::pause_remove_expired(&rules_now, now_ms());
     if cleaned != rules_now {
         api.post("filtering/set_rules", Some(rules::set_rules_body(&cleaned))).await?;
     }
     Ok(rules::next_pause_end(&cleaned))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn o(v: Value) -> Map<String, Value> {
+        v.as_object().unwrap().clone()
+    }
+    fn l(x: &[&str]) -> Vec<String> {
+        x.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_last_allowed_client_stays() {
+        let only = AccessList { allowed_clients: l(&["10.0.0.5"]), blocked_hosts: l(&["version.bind"]), ..Default::default() };
+        let two = AccessList { allowed_clients: l(&["10.0.0.5", "10.0.0.6"]), ..Default::default() };
+        let open = AccessList { disallowed_clients: l(&["10.0.0.5"]), ..Default::default() };
+        assert_eq!(access_change(&only, &l(&["10.0.0.5"]), true), Err(AghError::LastAllowed));
+        assert_eq!(access_change(&two, &l(&["10.0.0.5"]), true), Ok(("allowed_clients", l(&["10.0.0.6"]))));
+        assert_eq!(access_change(&only, &l(&["10.0.0.7"]), false), Ok(("allowed_clients", l(&["10.0.0.5", "10.0.0.7"]))));
+        assert_eq!(access_change(&open, &l(&["10.0.0.5"]), false), Ok(("disallowed_clients", vec![])));
+        assert_eq!(access_change(&open, &l(&["10.0.0.5", "10.0.0.6"]), true), Ok(("disallowed_clients", l(&["10.0.0.5", "10.0.0.6"]))));
+    }
+
+    #[test]
+    fn a_client_keeps_what_was_changed_elsewhere() {
+        let was = ClientFields { name: "TV".into(), ids: l(&["10.0.0.5"]), ..Default::default() };
+        let new = ClientFields { filtering_enabled: true, ..was.clone() };
+        let there = o(json!({"name": "TV", "ids": ["10.0.0.5", "10.0.0.6"], "use_global_settings": true, "filtering_enabled": false, "upstreams_cache_size": 4096, "disallowed": false, "tags": ["device_tv"]}));
+        let want = json!({"name": "TV", "ids": ["10.0.0.5", "10.0.0.6"], "use_global_settings": true, "filtering_enabled": true, "upstreams_cache_size": 4096, "tags": ["device_tv"]});
+        assert_eq!(client_now(vec![there.clone()], &was, &new), Ok(o(want)));
+        assert_eq!(client_now(vec![there], &ClientFields { name: "Phone".into(), ..was.clone() }, &new), Err(AghError::Gone));
+    }
+
+    #[test]
+    fn dns_sends_only_what_changed() {
+        let v = AghVersion::parse("v0.107.79");
+        let was = DnsEdit { upstreams: l(&["9.9.9.9", "", "# mine"]), bootstrap: l(&["9.9.9.10"]), fallback: vec![], private_rdns: vec![], use_private_rdns: false, mode: UpstreamMode::LoadBalance, cache_enabled: true, cache_size: 4194304, ttl_min: 0, ttl_max: 0, optimistic: false };
+        let page = DnsEdit { upstreams: l(&["9.9.9.9", "# mine"]), ..was.clone() };
+        let sent = |e: &DnsEdit, now: Value| dns_changes(e, &was, &o(now), &v).map(Value::Object);
+        assert_eq!(sent(&page, json!({})), Ok(json!({})));
+        assert_eq!(sent(&DnsEdit { cache_size: 100, ..page.clone() }, json!({})), Ok(json!({"cache_size": 100})));
+        let edit = DnsEdit { upstreams: l(&["9.9.9.9", "# mine", "1.1.1.1"]), ..was.clone() };
+        assert_eq!(sent(&edit, json!({"upstream_dns": ["9.9.9.9", "8.8.8.8"]})), Ok(json!({"upstream_dns": ["9.9.9.9", "8.8.8.8", "1.1.1.1"]})));
+        assert_eq!(sent(&DnsEdit { fallback: l(&["1.1.1.1"]), ..page.clone() }, json!({"fallback_dns": null})), Ok(json!({"fallback_dns": ["1.1.1.1"]})));
+        assert_eq!(sent(&edit, json!({})), Err(AghError::Incomplete));
+        // Before 0.107.64 the size also switches the cache.
+        assert_eq!(dns_changes(&DnsEdit { cache_enabled: false, ..page.clone() }, &was, &Map::new(), &AghVersion::parse("v0.107.60")), Ok(o(json!({"cache_size": 0}))));
+    }
+
+    #[test]
+    fn retention_keeps_the_rest() {
+        let now = json!({"enabled": true, "interval": 86400000, "anonymize_client_ip": true, "ignored": ["a.example"], "ignored_enabled": true});
+        assert_eq!(retention(o(now), Some(false), None, None), Ok(o(json!({"enabled": false, "interval": 86400000, "anonymize_client_ip": true, "ignored": ["a.example"], "ignored_enabled": true}))));
+        assert_eq!(retention(o(json!({"enabled": true, "interval": 1, "ignored": null})), None, Some(5), None), Ok(o(json!({"enabled": true, "interval": 5, "ignored": []}))));
+        for odd in [json!({"enabled": true}), json!({"ignored": "x"}), json!({"ignored": {}})] {
+            assert_eq!(retention(o(odd), Some(true), None, None), Err(AghError::Incomplete));
+        }
+    }
 }

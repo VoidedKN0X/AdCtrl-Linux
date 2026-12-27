@@ -194,15 +194,26 @@ impl AghClient {
         }
     }
 
-    async fn call(&self, method: reqwest::Method, path: &str, query: &[(&str, String)], body: Option<Value>, write: bool) -> Result<Value, AghError> {
-        if write && self.read_only() {
+    /// What every change waits for: not in read-only mode, unlocked, and confirmed. A change that has to read
+    /// something first calls this before that, so that the PIN isn't asked between reading and sending.
+    pub async fn before_change(&self) -> Result<(), AghError> {
+        if self.read_only() {
             return Err(AghError::ReadOnly);
         }
         if matches!(self.mode, Mode::Ui) {
             crate::data::lock::wait_unlocked().await;
-            if write && !crate::data::lock::confirm_change().await {
+            if !crate::data::lock::confirm_change().await {
                 return Err(AghError::Cancelled);
             }
+        }
+        Ok(())
+    }
+
+    async fn call(&self, method: reqwest::Method, path: &str, query: &[(&str, String)], body: Option<Value>, write: bool) -> Result<Value, AghError> {
+        if write {
+            self.before_change().await?;
+        } else if matches!(self.mode, Mode::Ui) {
+            crate::data::lock::wait_unlocked().await;
         }
         let url = self.url(path)?;
         if let Some(e) = crate::data::servers::check_allowed(&url) {
@@ -383,6 +394,54 @@ mod tests {
             }
         });
         (url, asked)
+    }
+
+    #[tokio::test]
+    async fn a_missing_part_stops_a_copy() {
+        use crate::logic::sync;
+        let _alone = ALONE.lock().await;
+        for (odd, body) in [("", ""), ("rewrite/list", ""), ("rewrite/list", "<html>Sign in</html>"), ("rewrite/list", "null"), ("rewrite/list", "OK"), ("filtering/status", ""), ("filtering/status", "{\"filters\":[]}"), ("clients", "{}"), ("clients", "<html></html>")] {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let (url, asked) = (format!("http://{}", l.local_addr().unwrap()), Arc::new(Mutex::new(vec![])));
+            let list = asked.clone();
+            std::thread::spawn(move || {
+                for mut c in l.incoming().flatten() {
+                    let (mut all, mut b) = (Vec::<u8>::new(), [0u8; 4096]);
+                    while !all.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match c.read(&mut b) {
+                            Ok(k @ 1..) => all.extend(&b[..k]),
+                            _ => break,
+                        }
+                    }
+                    let all = String::from_utf8_lossy(&all).to_string();
+                    let mut w = all.split(' ');
+                    let (method, path) = (w.next().unwrap_or_default().to_string(), w.next().unwrap_or_default().replace("/control/", ""));
+                    list.lock().unwrap().push(method);
+                    let say = match path.as_str() {
+                        p if !odd.is_empty() && p == odd => body,
+                        "status" => r#"{"version":"v0.107.79"}"#,
+                        "filtering/status" => r#"{"enabled":true,"interval":24,"filters":[],"whitelist_filters":null,"user_rules":null}"#,
+                        "rewrite/list" => r#"[{"domain":"nas.example","answer":"10.0.0.4"}]"#,
+                        "blocked_services/get" => r#"{"ids":null}"#,
+                        "clients" => r#"{"clients":null}"#,
+                        _ => r#"{"enabled":false}"#,
+                    };
+                    let _ = c.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{say}", say.len()).as_bytes());
+                }
+            });
+            crate::data::servers::begin_setup(&url, true);
+            let api = AghClient::new(Server { url: url.clone(), username: "admin".into(), allow_http: true, ..Default::default() }, Mode::Setup("example".into()));
+            let r = sync::read_snapshot(&api, &AghVersion::parse("v0.107.79")).await;
+            assert_eq!(r.is_ok(), odd.is_empty(), "{odd} {body} {r:?}");
+            assert!(asked.lock().unwrap().iter().all(|m| m == "GET"));
+            // Without the target's own rules nothing is written there either.
+            if odd == "filtering/status" {
+                let plan = sync::SyncPlan { rules: Some(vec!["||a.example^".into()]), ..Default::default() };
+                assert!(sync::apply(&plan, &api, &AghVersion::parse("v0.107.79"), |_| {}).await.is_err());
+                assert!(asked.lock().unwrap().iter().all(|m| m == "GET"));
+            }
+            crate::data::servers::end_setup();
+        }
     }
 
     #[tokio::test]

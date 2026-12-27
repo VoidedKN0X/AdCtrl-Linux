@@ -101,7 +101,16 @@ pub fn column() -> gtk::Box {
     b
 }
 
+/// Before a part of a page is built again: a tapped button in it lets go of the focus. GTK would give it to the first
+/// button of the page and the page would jump up.
+pub fn let_go(b: &impl IsA<gtk::Widget>) {
+    if let Some(root) = b.root().filter(|r| r.focus().is_some_and(|w| w.is_ancestor(b))) {
+        root.set_focus(None::<&gtk::Widget>);
+    }
+}
+
 pub fn clear(b: &gtk::Box) {
+    let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
         crate::ui::release::removed(&c);

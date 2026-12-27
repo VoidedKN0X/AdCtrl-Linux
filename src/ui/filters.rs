@@ -14,14 +14,23 @@ use crate::api::models::*;
 use crate::api::{AghClient, AghError};
 use crate::i18n::{f, plural, t};
 use crate::logic::known_lists::{self, Category};
+use crate::logic::ops;
 use crate::logic::syntax::{self, HintKind, LineKind};
 use crate::rt;
 use crate::ui::widgets::*;
 use crate::ui::{fit, fmt, window::Window};
 
+#[derive(Clone)]
+struct Draft {
+    server: String,
+    text: String,
+    /// The server's rules when the edit began: saving is only safe while they're still these. None: the ones shown next.
+    from: Option<Vec<String>>,
+}
+
 thread_local! {
     /// Unsaved edits of the custom rules, kept while switching tabs.
-    static DRAFT: RefCell<Option<(String, String)>> = const { RefCell::new(None) };
+    static DRAFT: RefCell<Option<Draft>> = const { RefCell::new(None) };
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -130,7 +139,7 @@ fn load(v: &Rc<View>) {
     let section = v.section.get();
     rt::spawn_local(async move {
         match section {
-            Section::Lists | Section::Rules => match rt::run(async move { api.get::<FilteringStatus>("filtering/status", &[]).await }).await {
+            Section::Lists | Section::Rules => match rt::run(async move { api.get_all_of::<FilteringStatus>("filtering/status", &["user_rules"]).await }).await {
                 Ok(fs) if v.section.get() == section => {
                     v.win.check_again();
                     if section == Section::Lists {
@@ -145,7 +154,7 @@ fn load(v: &Rc<View>) {
             Section::Services => {
                 let r = rt::run(async move {
                     let all: BlockedServicesAll = api.get("blocked_services/all", &[]).await?;
-                    let cfg: BlockedServicesConfig = api.get("blocked_services/get", &[]).await?;
+                    let cfg: BlockedServicesConfig = api.get_all_of("blocked_services/get", &["ids"]).await?;
                     Ok::<_, AghError>((all, cfg))
                 })
                 .await;
@@ -245,14 +254,14 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
     let ro = v.win.read_only();
     let g = group(None, None);
     if !ro {
-        let (v2, interval) = (v.clone(), fs.interval);
+        let v2 = v.clone();
         g.add(&switch_row(t("Filtering"), Some(t("Use blocklists, allowlists and custom rules")), Some("adctrl-filters-symbolic"), fs.enabled, move |on| {
             if on {
-                act(&v2, None, move |a| async move { a.post("filtering/config", Some(json!({"enabled": true, "interval": interval}))).await.map(|_| String::new()) });
+                act(&v2, None, move |a| async move { ops::set_filtering(a, Some(true), None).await.map(|_| String::new()) });
             } else {
                 let v3 = v2.clone();
                 confirm(v2.win.widget(), t("Turn off filtering?"), t("AdGuard Home stops using every blocklist, allowlist and custom rule until you turn it back on. Blocked services, safe browsing and parental control keep working."), t("Turn off"), true, move || {
-                    act(&v3, None, move |a| async move { a.post("filtering/config", Some(json!({"enabled": false, "interval": interval}))).await.map(|_| String::new()) });
+                    act(&v3, None, move |a| async move { ops::set_filtering(a, Some(false), None).await.map(|_| String::new()) });
                 });
                 load(&v2);
             }
@@ -261,9 +270,9 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
         if !INTERVALS.contains(&fs.interval) {
             opts.push((fs.interval, interval_label(fs.interval)));
         }
-        let (v2, enabled) = (v.clone(), fs.enabled);
+        let v2 = v.clone();
         g.add(&choice_row(t("Update lists"), opts, Some(fs.interval), Some("alarm-symbolic"), move |h| {
-            act(&v2, None, move |a| async move { a.post("filtering/config", Some(json!({"enabled": enabled, "interval": h}))).await.map(|_| String::new()) });
+            act(&v2, None, move |a| async move { ops::set_filtering(a, None, Some(h)).await.map(|_| String::new()) });
         }));
         let v2 = v.clone();
         g.add(&action_row(t("Update lists now"), Some(t("Download every blocklist and allowlist again")), Some("view-refresh-symbolic"), move || {
@@ -335,10 +344,8 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
                 let sw = gtk::Switch::builder().active(l.enabled).valign(gtk::Align::Center).build();
                 let (v2, list) = (v.clone(), l.clone());
                 sw.connect_state_set(move |_, on| {
-                    let list = list.clone();
-                    act(&v2, None, move |a| async move {
-                        a.post("filtering/set_url", Some(json!({"url": list.url, "whitelist": allow, "data": {"enabled": on, "name": list.name, "url": list.url}}))).await.map(|_| String::new())
-                    });
+                    let url = list.url.clone();
+                    act(&v2, None, move |a| async move { ops::set_list(a, url, allow, Some(on), None, None).await.map(|_| String::new()) });
                     glib::Propagation::Proceed
                 });
                 r.add_suffix(&sw);
@@ -384,7 +391,7 @@ fn list_sheet(v: &Rc<View>, list: Option<FilterList>, allow: bool, existing: Vec
             }
             match list.clone() {
                 None => act(&v, None, move |a| async move { a.post("filtering/add_url", Some(json!({"name": n, "url": u, "whitelist": allow}))).await.map(|_| String::new()) }),
-                Some(l) => act(&v, None, move |a| async move { a.post("filtering/set_url", Some(json!({"url": l.url, "whitelist": allow, "data": {"enabled": on, "name": n, "url": u}}))).await.map(|_| String::new()) }),
+                Some(l) => act(&v, None, move |a| async move { ops::set_list(a, l.url, allow, (on != l.enabled).then_some(on), (n != l.name).then_some(n), Some(u)).await.map(|_| String::new()) }),
             }
         }
     });
@@ -546,7 +553,8 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     let saved = fs.user_rules.clone();
     let saved_text = saved.join("\n");
     let sid = v.win.server().map(|s| s.id).unwrap_or_default();
-    let draft = DRAFT.with(|d| d.borrow().clone()).filter(|(id, _)| *id == sid).map(|d| d.1);
+    let draft = DRAFT.with(|d| d.borrow().clone()).filter(|d| d.server == sid);
+    let from = draft.as_ref().and_then(|d| d.from.clone()).unwrap_or_else(|| saved.clone());
     let outer = vbox(6);
     outer.set_margin_start(16);
     outer.set_margin_end(16);
@@ -587,7 +595,7 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     let mt = gtk::TextTag::new(Some("match"));
     mt.set_background_rgba(Some(&gtk::gdk::RGBA::new(0.2, 0.83, 0.6, 0.3)));
     buf.tag_table().add(&mt);
-    buf.set_text(draft.as_deref().unwrap_or(&saved_text));
+    buf.set_text(draft.as_ref().map_or(&saved_text, |d| &d.text));
     let numbers = gtk::Label::builder().css_classes(["line-numbers"]).yalign(0.0).xalign(1.0).build();
     numbers.set_margin_start(6);
     let editor_row = hbox(4);
@@ -605,13 +613,14 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     outer.append(&frame);
     let match_index = Rc::new(Cell::new(0usize));
     let update: Rc<dyn Fn()> = {
+        let from = from.clone();
         let (buf, count, numbers, hints_btn, discard, save, saved, saved_text, hints_box, sid, search, matches, empty_note, hints_scroll, hb2, tv2) =
             (buf.clone(), count.clone(), numbers.clone(), hints_btn.clone(), discard.clone(), save.clone(), saved.clone(), saved_text.clone(), hints_box.clone(), sid.clone(), search.clone(), matches.clone(), empty_note.clone(), hints_scroll.clone(), hints_btn.clone(), tv.clone());
         Rc::new(move || {
             let text = buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string();
             let lines: Vec<&str> = text.split('\n').collect();
             let dirty = text != saved_text && syntax::rule_lines(&text) != saved;
-            DRAFT.with(|d| d.replace(if dirty { Some((sid.clone(), text.clone())) } else { None }));
+            DRAFT.with(|d| d.replace(dirty.then(|| Draft { server: sid.clone(), text: text.clone(), from: Some(from.clone()) })));
             let n = lines.iter().filter(|l| !matches!(syntax::kind(l), LineKind::Blank | LineKind::Comment)).count() as i64;
             let c = plural(n, "{n} rule", "{n} rules", &[]);
             count.set_label(&if dirty { format!("{c} · {}", t("not saved")) } else { c });
@@ -749,13 +758,13 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
             let new = syntax::rule_lines(&text);
             let diff = syntax::diff(&saved, &new);
             let hint_count = syntax::hints(&text.split('\n').collect::<Vec<_>>()).len();
-            save_rules_dialog(&v2, diff, hint_count, new);
+            save_rules_dialog(&v2, diff, hint_count, from.clone(), new);
         });
     }
     v.content.append(&outer);
 }
 
-fn save_rules_dialog(v: &Rc<View>, diff: Vec<syntax::DiffLine>, hints: usize, rules: Vec<String>) {
+fn save_rules_dialog(v: &Rc<View>, diff: Vec<syntax::DiffLine>, hints: usize, from: Vec<String>, rules: Vec<String>) {
     let b = vbox(8);
     let added = diff.iter().filter(|d| d.added).count();
     b.append(&label(&f("{added} added, {removed} removed:", &[("added", &added), ("removed", &(diff.len() - added))]), &[]));
@@ -778,21 +787,38 @@ fn save_rules_dialog(v: &Rc<View>, diff: Vec<syntax::DiffLine>, hints: usize, ru
         if r != "ok" {
             return;
         }
-        let rules = rules.clone();
+        let (from, rules) = (from.clone(), rules.clone());
         let Some(api) = api(&v2) else { return };
         let v3 = v2.clone();
         rt::spawn_local(async move {
-            let r = rt::run(async move { api.post("filtering/set_rules", Some(crate::logic::rules::set_rules_body(&rules))).await }).await;
+            let r = rt::run(ops::save_rules(api, from, rules)).await;
             match r {
                 Ok(_) => {
                     // Only once it's saved: a failed save keeps the edits.
                     DRAFT.with(|d| d.replace(None));
                     v3.win.toast(t("Custom rules saved"));
                 }
+                Err(AghError::RulesChanged) => return rules_changed(&v3),
                 Err(e) => v3.win.toast_error(&e),
             }
             load(&v3);
         });
+    });
+    d.present(Some(v.win.widget()));
+}
+
+/// Somebody else changed the rules since the edit began: start again from theirs, or keep the text and save it knowingly.
+fn rules_changed(v: &Rc<View>) {
+    let d = adw::AlertDialog::new(Some(t("The rules on the server have changed")), Some(t("Somebody or something else changed the custom rules since you began editing. Nothing was saved, and your text is still here.\n\nLoad the server's rules to start again from those; your text is then gone. Or keep your text: when you save again, AdCtrl first shows every line that would be added and removed.")));
+    d.add_responses(&[("keep", t("Keep my text")), ("load", t("Load the server's rules"))]);
+    d.set_close_response("keep");
+    let v2 = v.clone();
+    d.connect_response(None, move |_, r| {
+        DRAFT.with(|d| {
+            let kept = d.take().filter(|_| r != "load").map(|x| Draft { from: None, ..x });
+            d.replace(kept);
+        });
+        load(&v2);
     });
     d.present(Some(v.win.widget()));
 }
@@ -835,15 +861,6 @@ fn clock_ms(ms: i64) -> String {
 
 fn schedule_summary(s: &PauseSchedule) -> String {
     s.days().iter().filter_map(|(d, r)| r.filter(|r| !r.is_empty()).map(|r| format!("{} {}–{}", day_name(*d, true), clock_ms(r.start), clock_ms(r.end)))).collect::<Vec<_>>().join(", ")
-}
-
-fn save_services(v: &Rc<View>, change: impl FnOnce(BlockedServicesConfig) -> BlockedServicesConfig + Send + 'static, success: Option<String>) {
-    // Reads the server's current list first, so a change made elsewhere isn't lost.
-    act(v, success, move |a| async move {
-        let fresh: BlockedServicesConfig = a.get("blocked_services/get", &[]).await?;
-        let updated = change(fresh);
-        a.put("blocked_services/update", Some(serde_json::to_value(&updated).unwrap_or_default())).await.map(|_| String::new())
-    });
 }
 
 fn render_services(v: &Rc<View>, services: Vec<BlockedService>, cfg: BlockedServicesConfig) {
@@ -901,13 +918,7 @@ fn render_services(v: &Rc<View>, services: Vec<BlockedService>, cfg: BlockedServ
                                 }
                             }
                             let id2 = id.clone();
-                            save_services(&v2, move |mut c| {
-                                c.ids.retain(|x| *x != id2);
-                                if now {
-                                    c.ids.push(id2);
-                                }
-                                c
-                            }, None);
+                            act(&v2, None, move |a| async move { ops::set_service(a, id2, now).await.map(|_| String::new()) });
                             glib::Propagation::Proceed
                         });
                         tile.append(&sw);
@@ -1028,8 +1039,8 @@ fn schedule_sheet(v: &Rc<View>, initial: PauseSchedule, ro: bool) {
             if let Some(d) = &d {
                 d.close();
             }
-            let s = sc.borrow().clone();
-            save_services(&v2, move |c| BlockedServicesConfig { schedule: s, ..c }, Some(t("Pause schedule saved").into()));
+            let (was, s) = (initial.clone(), sc.borrow().clone());
+            act(&v2, Some(t("Pause schedule saved").into()), move |a| async move { ops::set_schedule(a, was, s).await.map(|_| String::new()) });
         });
         b.append(&save);
     }
@@ -1260,8 +1271,8 @@ fn render_protection(v: &Rc<View>, sb: bool, pc: bool, ss: SafeSearch) {
         }));
         let (v2, s2) = (v.clone(), ss.clone());
         g.add(&switch_row(t("Safe search"), Some(t("Force safe search on search engines and YouTube")), Some("system-search-symbolic"), ss.enabled, move |on| {
-            let s = SafeSearch { enabled: on, ..s2.clone() };
-            act(&v2, None, move |a| async move { a.put("safesearch/settings", Some(serde_json::to_value(&s).unwrap_or_default())).await.map(|_| String::new()) });
+            let (was, s) = (s2.clone(), SafeSearch { enabled: on, ..s2.clone() });
+            act(&v2, None, move |a| async move { ops::set_safe_search(a, was, s).await.map(|_| String::new()) });
         }));
     }
     col.append(&g);
@@ -1284,7 +1295,8 @@ fn render_protection(v: &Rc<View>, sb: bool, pc: bool, ss: SafeSearch) {
                         "Yandex" => s.yandex = val,
                         _ => s.pixabay = val,
                     }
-                    act(&v2, None, move |a| async move { a.put("safesearch/settings", Some(serde_json::to_value(&s).unwrap_or_default())).await.map(|_| String::new()) });
+                    let was = s2.clone();
+                    act(&v2, None, move |a| async move { ops::set_safe_search(a, was, s).await.map(|_| String::new()) });
                 }));
             }
         }

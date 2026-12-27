@@ -395,6 +395,7 @@ fn query_row(i: &QueryLogItem, names: &HashMap<i64, String>) -> gtk::ListBoxRow 
 }
 
 fn render_all(v: &Rc<View>) {
+    super::widgets::let_go(&v.list);
     while let Some(c) = v.list.first_child() {
         v.list.remove(&c);
         crate::ui::release::removed(&c);

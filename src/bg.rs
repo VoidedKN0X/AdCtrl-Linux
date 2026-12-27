@@ -555,7 +555,7 @@ async fn run_pause_end(id: String, e: state::PauseEnd) {
         }
         Err(err) => {
             let attempts = e.attempts + 1;
-            let give_up = attempts >= MAX_ATTEMPTS || !matches!(err, AghError::Unreachable | AghError::NoAnswer | AghError::Cancelled);
+            let give_up = attempts >= MAX_ATTEMPTS || !matches!(err, AghError::Unreachable | AghError::NoAnswer | AghError::Cancelled | AghError::Incomplete);
             if give_up && !e.stuck_notified {
                 send(
                     &format!("{id}:client-pause-stuck"),

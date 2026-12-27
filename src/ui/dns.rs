@@ -290,9 +290,9 @@ fn build_dns(win: &Window, col: &gtk::Box, d: DnsSettings) {
             let (w2, form2, col3) = (w.clone(), form.clone(), col2.clone());
             confirm(w.widget(), t("Apply DNS settings?"), &f("AdGuard Home on {server} restarts its DNS server with these settings. DNS can stop for a moment while it does, and every device on your network uses the new servers.", &[("server", &name)]), t("Apply"), false, move || {
                 let Some(api) = w2.client() else { return };
-                let (w3, c4, e) = (w2.clone(), col3.clone(), form2.edit());
+                let (w3, c4, e, was) = (w2.clone(), col3.clone(), form2.edit(), form2.original());
                 rt::spawn_local(async move {
-                    match rt::run(ops::apply_dns(api, e)).await {
+                    match rt::run(ops::apply_dns(api, e, was)).await {
                         Ok(_) => {
                             w3.toast(t("DNS settings saved"));
                             if let Some(f) = w3.hooks().overview_refresh.clone() {
@@ -386,22 +386,19 @@ fn build_logs(win: &Window, col: &gtk::Box, l: RetentionConfig, s: RetentionConf
         g.add(&row(t("Keep queries for"), Some(&crate::ui::fmt::retention(l.interval)), Some("alarm-symbolic")));
         g.add(&row(t("Anonymise client IP addresses"), Some(state(l.anonymize_client_ip)), Some("view-conceal-symbolic")));
     } else {
-        let (w, c, lc) = (win.clone(), col.clone(), l.clone());
+        let (w, c) = (win.clone(), col.clone());
         g.add(&switch_row(t("Keep a query log"), Some(t("Record every DNS query, for the Queries tab")), Some("document-open-recent-symbolic"), l.enabled, move |on| {
-            let l2 = lc.clone();
-            change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "querylog", on, l2.interval, Some(l2.anonymize_client_ip)));
+            change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "querylog", Some(on), None, None));
         }));
         let (w, c, lc) = (win.clone(), col.clone(), l.clone());
         g.add(&choice_row(t("Keep queries for"), choices(&QUERY_LOG_RETENTION, l.interval), Some(l.interval), Some("alarm-symbolic"), move |ms| {
             if ms != lc.interval {
-                let l2 = lc.clone();
-                change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "querylog", l2.enabled, ms, Some(l2.anonymize_client_ip)));
+                change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "querylog", None, Some(ms), None));
             }
         }));
-        let (w, c, lc) = (win.clone(), col.clone(), l.clone());
+        let (w, c) = (win.clone(), col.clone());
         g.add(&switch_row(t("Anonymise client IP addresses"), Some(t("Store only part of each address in the log and statistics")), Some("view-conceal-symbolic"), l.anonymize_client_ip, move |on| {
-            let l2 = lc.clone();
-            change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "querylog", l2.enabled, l2.interval, Some(on)));
+            change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "querylog", None, None, Some(on)));
         }));
         let (w, c) = (win.clone(), col.clone());
         g.add(&danger_row(t("Clear query log"), Some(t("Remove every entry from the server's query log")), "user-trash-symbolic", move || {
@@ -418,16 +415,14 @@ fn build_logs(win: &Window, col: &gtk::Box, l: RetentionConfig, s: RetentionConf
         g.add(&row(t("Keep statistics"), Some(state(s.enabled)), Some("x-office-spreadsheet-symbolic")));
         g.add(&row(t("Keep statistics for"), Some(&crate::ui::fmt::retention(s.interval)), Some("alarm-symbolic")));
     } else {
-        let (w, c, sc) = (win.clone(), col.clone(), s.clone());
+        let (w, c) = (win.clone(), col.clone());
         g.add(&switch_row(t("Keep statistics"), Some(t("Count queries and blocks, for the Overview")), Some("x-office-spreadsheet-symbolic"), s.enabled, move |on| {
-            let s2 = sc.clone();
-            change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "stats", on, s2.interval, None));
+            change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "stats", Some(on), None, None));
         }));
         let (w, c, sc) = (win.clone(), col.clone(), s.clone());
         g.add(&choice_row(t("Keep statistics for"), choices(&STATS_RETENTION, s.interval), Some(s.interval), Some("alarm-symbolic"), move |ms| {
             if ms != sc.interval {
-                let s2 = sc.clone();
-                change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "stats", s2.enabled, ms, None));
+                change(&w, &c, t("Saved"), move |a| ops::set_retention(a, "stats", None, Some(ms), None));
             }
         }));
         let (w, c) = (win.clone(), col.clone());
