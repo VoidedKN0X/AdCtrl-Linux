@@ -399,6 +399,29 @@ pub fn empty(icon_name: &str, title: &str, body: &str) -> adw::StatusPage {
     adw::StatusPage::builder().icon_name(icon_name).title(title).description(glib::markup_escape_text(body)).vexpand(true).build()
 }
 
+/// The buttons of a question show their whole text, on two lines when it's long in large text.
+fn whole_buttons(w: &gtk::Widget) {
+    if let Some(l) = w.downcast_ref::<gtk::Button>().and_then(|b| b.child()).and_downcast::<gtk::Label>() {
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        l.set_wrap(true);
+        l.set_justify(gtk::Justification::Center);
+        // (The dialog counts with one line: the room for a second one is asked for when its width is known.)
+        l.add_tick_callback(|l, _| {
+            if l.width() == 0 {
+                return gtk::glib::ControlFlow::Continue;
+            }
+            l.set_height_request(l.measure(gtk::Orientation::Vertical, l.width()).1);
+            gtk::glib::ControlFlow::Break
+        });
+        return;
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        whole_buttons(&ch);
+        c = ch.next_sibling();
+    }
+}
+
 /// A confirmation dialog (ConfirmDialog in Ui.kt).
 pub fn confirm(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, confirm_label: &str, danger: bool, on: impl Fn() + 'static) {
     let d = adw::AlertDialog::new(Some(title), Some(body));
@@ -410,6 +433,7 @@ pub fn confirm(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, confirm_
             on();
         }
     });
+    d.connect_map(|d| whole_buttons(d.upcast_ref()));
     d.present(Some(parent));
     auto_respond(&d);
 }
