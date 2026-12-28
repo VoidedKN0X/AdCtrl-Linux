@@ -90,6 +90,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.25" date="2026-12-28">
+      <description>
+        <p>AdGuard Home saves many settings as a whole: your list of rules, a client, the access list, the DNS settings. When somebody changed one of them elsewhere while its page was open in AdCtrl, your next change could overwrite that, going by the code. AdCtrl now reads the server again just before every change and sends only what you changed.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.25</url>
+    </release>
     <release version="1.0.24" date="2026-12-27">
       <description>
         <p>Leaving Settings while AdCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)</p>

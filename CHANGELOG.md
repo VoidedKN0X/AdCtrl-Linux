@@ -4,6 +4,19 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.25 (2026-12-28)
+
+AdGuard Home saves many settings as a whole: your list of rules, a client, the access list, the DNS settings. When somebody changed one of them elsewhere while its page was open in AdCtrl, your next change could overwrite that, going by the code. AdCtrl now reads the server again just before every change and sends only what you changed.
+
+- Were your custom rules changed elsewhere while you were typing, then AdCtrl asks: keep your text, or load the server's rules.
+- An answer with a part missing is no longer taken for an empty list. Copying settings to another server could have removed DNS rewrites there, going by the code. Now nothing is copied and it says why.
+- The last client on the list of allowed clients can't be blocked any more: with an empty list AdGuard Home lets every client in.
+- The Overview and a client's page stay where they are. In 1.0.24 they jumped up after you tapped something low on the page.
+- The Overview shows new numbers again when the app missed that your finger went up.
+- The "Undo" button goes under a long message, so that it can be read whole. With large text, a question shows its buttons whole too, on two lines when needed.
+
+Tried with a stand-in server, never with a real one: on a PC with the phone's system and on a Fairphone 6, also the update from 1.0.24 with an app PIN and a stand-in fingerprint reader. Not tried with a real finger.
+
 ## v1.0.24 (2026-12-27)
 
 Leaving Settings while AdCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
