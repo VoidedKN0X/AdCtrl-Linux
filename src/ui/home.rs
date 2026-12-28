@@ -41,6 +41,8 @@ pub fn profile_button(win: &Window) -> gtk::Widget {
 pub struct TabHead {
     pub hb: adw::HeaderBar,
     pub sub: gtk::Label,
+    /// "AdCtrl" above the tab's name (not on the Overview).
+    pub mark: Option<gtk::Label>,
 }
 
 fn tab_head(win: &Window, name: &str, title: &str) -> TabHead {
@@ -50,18 +52,21 @@ fn tab_head(win: &Window, name: &str, title: &str) -> TabHead {
     col.set_valign(gtk::Align::Center);
     let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-title"]).build();
     let sub = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-sub"]).build();
+    let mut mark = None;
     if name == "overview" {
         tl.add_css_class("overview");
         col.append(&tl);
         sub.set_label(&win.server().map(|s| s.name).unwrap_or_default());
         col.append(&sub);
     } else {
-        col.append(&gtk::Label::builder().label("AdCtrl").xalign(0.0).css_classes(["wordmark"]).build());
+        let m = gtk::Label::builder().label("AdCtrl").xalign(0.0).css_classes(["wordmark"]).build();
+        col.append(&m);
         col.append(&tl);
+        mark = Some(m);
     }
     hb.pack_start(&col);
     hb.pack_end(&profile_button(win));
-    TabHead { hb, sub }
+    TabHead { hb, sub, mark }
 }
 
 /// The floating tab bar (CtrlBottomBar): a 60 tall pill in the see-through bar tone, 24 in from the
@@ -186,7 +191,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         ("filters", t("Filters"), "adctrl-filters-symbolic"),
         ("clients", t("Clients"), "adctrl-clients-symbolic"),
     ];
-    let mut headers = vec![];
+    let (mut headers, mut marks) = (vec![], vec![]);
     // Room for the Overview's floating header at the top of its list.
     let top_space = gtk::Box::new(gtk::Orientation::Vertical, 0);
     for (name, title, icon) in tabs {
@@ -206,6 +211,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         content.add_css_class("tab-content");
         tv.set_content(Some(&content));
         stack.add_titled_with_icon(&tv, Some(name), title, icon);
+        marks.extend(h.mark);
         headers.push(h.hb);
     }
     let bar = tab_bar(&stack, &tabs);
@@ -247,6 +253,13 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         });
     }
     overlay.add_overlay(&bar_blur);
+    // Large text held sideways: there is no room for "AdCtrl" above the tab's name as well.
+    // (Before the wide one: of two that fit, the last one counts.)
+    let low = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxHeight, 420.0, adw::LengthUnit::Px));
+    for m in &marks {
+        low.add_setter(m, "visible", Some(&false.to_value()));
+    }
+    win.widget().add_breakpoint(low);
     // Tablets and landscape: the tabs move to the header.
     let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 700.0, adw::LengthUnit::Sp));
     wide.add_setter(&bar_blur, "visible", Some(&false.to_value()));
