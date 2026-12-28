@@ -56,7 +56,7 @@ impl Window {
         toasts.set_child(Some(&nav));
         let layer = gtk::Overlay::new();
         layer.set_child(Some(&toasts));
-        let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("AdCtrl").default_width(400).default_height(800).width_request(360).height_request(140).build();
         crate::ui::cover::install(&win, &layer);
         crate::ui::calm::dialogs(&win);
         crate::ui::widgets::watch_press(&win);

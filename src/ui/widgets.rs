@@ -396,7 +396,18 @@ pub fn spinner() -> adw::Spinner {
 }
 
 pub fn empty(icon_name: &str, title: &str, body: &str) -> adw::StatusPage {
-    adw::StatusPage::builder().icon_name(icon_name).title(title).description(glib::markup_escape_text(body)).vexpand(true).build()
+    let s = adw::StatusPage::builder().icon_name(icon_name).title(title).description(glib::markup_escape_text(body)).vexpand(true).build();
+    // As tall as its text in a page that scrolls: it scrolls by itself, so there it would shrink to its icon when there is
+    // little height.
+    s.connect_realize(|s| {
+        let page = s.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>();
+        if let (Some(p), Some(inner)) = (page, s.first_child().and_downcast::<gtk::ScrolledWindow>()) {
+            if p.vscrollbar_policy() != gtk::PolicyType::Never {
+                inner.set_vscrollbar_policy(gtk::PolicyType::Never);
+            }
+        }
+    });
+    s
 }
 
 /// The buttons of a question show their whole text, on two lines when it's long in large text.
@@ -531,14 +542,15 @@ pub fn wrap_check(c: &gtk::CheckButton) {
 }
 
 /// A text view knows how tall its text is only once it has its width, and what it stands in doesn't ask again: after the
-/// screen was turned, the last lines of a text were gone or had a gap below them. So it asks when its width changes.
+/// screen was turned, the last lines of a text were gone or had a gap below them. So it asks when its width changes,
+/// also the first time: in an app's settings a long text was cut from the start.
 pub fn follows_width(view: &gtk::TextView) {
     use gtk::prelude::*;
     let Some(a) = view.hadjustment() else { return };
     let (width, view) = (std::cell::Cell::new(0.0), view.downgrade());
     a.connect_page_size_notify(move |a| {
         let before = width.replace(a.page_size());
-        if let (Some(v), true) = (view.upgrade(), before > 0.0 && before != a.page_size()) {
+        if let (Some(v), true) = (view.upgrade(), before != a.page_size()) {
             // (After this layout.)
             v.add_tick_callback(|v, _| {
                 v.queue_resize();

@@ -128,27 +128,6 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
         });
         header.pack_end(&add);
     }
-    let banner = vbox(0);
-    banner.set_margin_start(16);
-    banner.set_margin_end(16);
-    outer.append(&banner);
-    {
-        let (b, w) = (banner.clone(), win.clone());
-        let weak = outer.downgrade();
-        let banner = crate::ui::widgets::gently(Rc::new(move || {
-            clear(&b);
-            if let Some(e) = &w.connection().error {
-                b.append(&crate::ui::overview::connection_banner(&w, e));
-            }
-        }));
-        win.on_connection(move |_| {
-            if weak.upgrade().is_none() {
-                return false;
-            }
-            banner();
-            true
-        });
-    }
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search names, addresses or tags")).build();
     search.set_margin_start(16);
     search.set_margin_end(16);
@@ -157,8 +136,12 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     chips_box.set_margin_start(16);
     chips_box.set_margin_end(16);
     outer.append(&chips_box);
+    crate::ui::room::only_with(win.widget(), &chips_box);
     let col = column();
-    outer.append(&scrolled(&col));
+    let body = vbox(0);
+    body.append(&crate::ui::overview::notice(win));
+    body.append(&col);
+    outer.append(&scrolled(&body));
     let filter = Rc::new(Cell::new(0u8));
     let render: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let r: Rc<dyn Fn()> = {

@@ -401,6 +401,82 @@ fn render_banner(v: &Rc<View>) {
     }
 }
 
+/// The notice below as the first thing in a tab's list: it scrolls with the list, so that it doesn't take the page when there
+/// is little height. It follows the connection for as long as the list is there.
+pub fn notice(win: &Window) -> gtk::Box {
+    let slot = vbox(0);
+    slot.set_margin_start(16);
+    slot.set_margin_end(16);
+    let fill = {
+        let (slot, win) = (slot.downgrade(), win.clone());
+        move || {
+            let Some(slot) = slot.upgrade() else { return };
+            let tall = slot.height();
+            clear(&slot);
+            if let Some(e) = &win.connection().error {
+                let b = connection_banner(&win, e);
+                b.set_margin_bottom(8);
+                slot.append(&b);
+            }
+            scrolled_past(&slot, tall);
+            say_out_of_sight(&slot, &win);
+        }
+    };
+    fill();
+    let weak = slot.downgrade();
+    let fill = crate::ui::widgets::gently(Rc::new(fill));
+    win.on_connection(move |_| {
+        if weak.upgrade().is_none() {
+            return false;
+        }
+        fill();
+        true
+    });
+    let w = win.clone();
+    slot.connect_map(move |s| say_out_of_sight(s, &w));
+    slot
+}
+
+/// The notice came or went above what is being read: that stays where it is.
+fn scrolled_past(slot: &gtk::Box, before: i32) {
+    let Some(sc) = slot.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() else { return };
+    if (before > 0) == slot.first_child().is_some() || !slot.is_mapped() || sc.vadjustment().value() < 1.0 {
+        return;
+    }
+    let (slot, left) = (slot.downgrade(), Cell::new(20));
+    sc.add_tick_callback(move |sc, _| {
+        left.set(left.get() - 1);
+        let Some(slot) = slot.upgrade().filter(|s| s.root().is_some() && left.get() > 0) else { return glib::ControlFlow::Break };
+        let grown = slot.height() - before;
+        if grown == 0 {
+            return glib::ControlFlow::Continue;
+        }
+        let a = sc.vadjustment();
+        a.set_value((a.value() + f64::from(grown)).max(0.0));
+        glib::ControlFlow::Break
+    });
+}
+
+thread_local! {
+    /// The message below was shown since the connection went.
+    static SAID: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Scrolled down, the notice can't be seen: a short message says it then, once each time the connection goes.
+fn say_out_of_sight(slot: &gtk::Box, win: &Window) {
+    if slot.first_child().is_none() {
+        // (While it is tried again there may be no error either.)
+        if !win.connection().loading {
+            SAID.set(false);
+        }
+        return;
+    }
+    let Some(sc) = slot.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() else { return };
+    if slot.is_mapped() && sc.vadjustment().value() >= 1.0 && !SAID.replace(true) {
+        win.toast(t("Connection problem"));
+    }
+}
+
 /// Shown on the tabs when the active server can't be used right now, with the one action that fixes it.
 pub fn connection_banner(win: &Window, e: &crate::api::AghError) -> gtk::Box {
     use crate::api::AghError::*;

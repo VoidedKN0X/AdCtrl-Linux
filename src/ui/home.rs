@@ -183,8 +183,9 @@ fn first_scrolled(w: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
 
 pub fn page(win: &Window) -> adw::NavigationPage {
     let stack = adw::ViewStack::new();
-    // (Each tab as wide as it needs to be, not as the widest of them.)
+    // (Each tab as wide and as high as it needs to be, not as the largest of them.)
     stack.set_hhomogeneous(false);
+    stack.set_vhomogeneous(false);
     let tabs: [(&'static str, &'static str, &'static str); 4] = [
         ("overview", t("Overview"), "adctrl-overview-symbolic"),
         ("queries", t("Queries"), "adctrl-queries-symbolic"),
@@ -253,6 +254,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         });
     }
     overlay.add_overlay(&bar_blur);
+    crate::ui::room::bar(win.widget(), &bar_blur);
     // Large text held sideways: there is no room for "AdCtrl" above the tab's name as well.
     // (Before the wide one: of two that fit, the last one counts.)
     // Only in a wide window: a step that switches takes the focus out of a text field, and

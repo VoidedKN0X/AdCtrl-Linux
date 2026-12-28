@@ -113,7 +113,6 @@ struct View {
     entry: gtk::SearchEntry,
     chips: gtk::Box,
     list: gtk::ListBox,
-    status: gtk::Box,
     scroller: gtk::ScrolledWindow,
     end: gtk::Box,
     live_btn: gtk::Button,
@@ -152,22 +151,22 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     chips_box.set_margin_start(16);
     chips_box.set_margin_end(16);
     outer.append(&chips_box);
-    let status = vbox(0);
+    crate::ui::room::only_with(win.widget(), &chips_box);
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["flat-list"]).build();
     let end = vbox(0);
     let col = column();
     // The log runs edge to edge, its rows 16 in (QueryRow).
     col.set_margin_start(0);
     col.set_margin_end(0);
+    col.append(&crate::ui::overview::notice(win));
     col.append(&list);
     col.append(&end);
     let scroller = scrolled(&col);
     let ov = vbox(0);
-    ov.append(&status);
     ov.append(&scroller);
     ov.set_vexpand(true);
     outer.append(&ov);
-    let v = Rc::new(View { win: win.clone(), entry, chips: chips_box, list, status, scroller, end, live_btn, held: Cell::new(false), typing: Cell::new(0), redraw: RefCell::new(None), restatus: RefCell::new(None) });
+    let v = Rc::new(View { win: win.clone(), entry, chips: chips_box, list, scroller, end, live_btn, held: Cell::new(false), typing: Cell::new(0), redraw: RefCell::new(None), restatus: RefCell::new(None) });
     {
         let (a, b) = (Rc::downgrade(&v), Rc::downgrade(&v));
         v.redraw.replace(Some(gently(Rc::new(move || {
@@ -408,19 +407,12 @@ fn render_all(v: &Rc<View>) {
 }
 
 fn render_status(v: &Rc<View>) {
-    clear(&v.status);
     clear(&v.end);
     let st = STATE.with(|s| {
         let s = s.borrow();
         (s.items.is_empty(), s.loading, s.error.clone(), s.updated_at, s.search.is_empty(), s.loading_more, s.oldest.is_empty())
     });
     let (empty, loading, error, updated, search_empty, more, end) = st;
-    if let Some(e) = v.win.connection().error {
-        let b = crate::ui::overview::connection_banner(&v.win, &e);
-        b.set_margin_start(12);
-        b.set_margin_end(12);
-        v.status.append(&b);
-    }
     v.list.set_visible(!empty);
     if empty && loading {
         v.end.append(&spinner());
@@ -433,6 +425,8 @@ fn render_status(v: &Rc<View>) {
     } else if end && !empty {
         let l = label(t("That's everything AdGuard Home keeps in its query log."), &["dim-label", "caption"]);
         l.set_margin_top(12);
+        l.set_margin_start(16);
+        l.set_margin_end(16);
         v.end.append(&l);
     }
 }

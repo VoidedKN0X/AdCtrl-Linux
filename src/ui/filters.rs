@@ -53,27 +53,6 @@ struct View {
 
 pub fn view(win: &Window) -> gtk::Widget {
     let outer = vbox(4);
-    let banner = vbox(0);
-    banner.set_margin_start(16);
-    banner.set_margin_end(16);
-    outer.append(&banner);
-    {
-        let (b, w) = (banner.clone(), win.clone());
-        let weak = outer.downgrade();
-        let banner = crate::ui::widgets::gently(Rc::new(move || {
-            clear(&b);
-            if let Some(e) = &w.connection().error {
-                b.append(&crate::ui::overview::connection_banner(&w, e));
-            }
-        }));
-        win.on_connection(move |_| {
-            if weak.upgrade().is_none() {
-                return false;
-            }
-            banner();
-            true
-        });
-    }
     let content = vbox(0);
     content.set_vexpand(true);
     let v = Rc::new(View { win: win.clone(), content, section: Cell::new(Section::Lists), busy: Cell::new(false), failed: Cell::new(false) });
@@ -128,7 +107,15 @@ fn failed(v: &View, e: &AghError) {
     clear(&v.content);
     v.failed.set(true);
     v.win.report_error(e);
-    v.content.append(&empty("adctrl-filters-symbolic", t("Couldn't load this"), &v.win.error_text(e)));
+    show(v, &empty("adctrl-filters-symbolic", t("Couldn't load this"), &v.win.error_text(e)));
+}
+
+/// A section in the list of the page, below what is wrong with the connection.
+fn show(v: &View, section: &impl IsA<gtk::Widget>) {
+    let body = vbox(0);
+    body.append(&crate::ui::overview::notice(&v.win));
+    body.append(section);
+    v.content.append(&scrolled(&body));
 }
 
 fn load(v: &Rc<View>) {
@@ -358,7 +345,7 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
         col.append(&lb);
     }
     col.append(&label(t("Tap a list to rename it, change its address or remove it. The switch turns it on or off."), &["dim-label", "caption"]));
-    v.content.append(&scrolled(&col));
+    show(v, &col);
 }
 
 /// Add a list (from the built-in picks or your own address) or change one.
@@ -601,7 +588,7 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     let editor_row = hbox(4);
     editor_row.append(&numbers);
     editor_row.append(&tv);
-    let hs = gtk::ScrolledWindow::builder().child(&editor_row).vexpand(true).build();
+    let hs = gtk::ScrolledWindow::builder().child(&editor_row).vexpand(true).min_content_height(120).build();
     let frame = vbox(0);
     frame.add_css_class("rules-frame");
     frame.set_vexpand(true);
@@ -761,7 +748,11 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
             save_rules_dialog(&v2, diff, hint_count, from.clone(), new);
         });
     }
-    v.content.append(&outer);
+    // (The editor scrolls by itself; the page does when it doesn't fit: on its side in large text, or with the keyboard open.)
+    let body = vbox(0);
+    body.append(&crate::ui::overview::notice(&v.win));
+    body.append(&outer);
+    v.content.append(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&body).build());
 }
 
 fn save_rules_dialog(v: &Rc<View>, diff: Vec<syntax::DiffLine>, hints: usize, from: Vec<String>, rules: Vec<String>) {
@@ -941,7 +932,7 @@ fn render_services(v: &Rc<View>, services: Vec<BlockedService>, cfg: BlockedServ
     search.connect_search_changed(move |_| r3());
     render();
     col.append(&list_box);
-    v.content.append(&scrolled(&col));
+    show(v, &col);
 }
 
 fn groups_len_gt1(shown: &[&BlockedService]) -> bool {
@@ -1177,7 +1168,7 @@ fn render_rewrites(v: &Rc<View>, list: Vec<Rewrite>, all_enabled: Option<bool>, 
     let r2 = render.clone();
     search.connect_search_changed(move |_| r2());
     render();
-    v.content.append(&scrolled(&col));
+    show(v, &col);
 }
 
 fn rewrite_sheet(v: &Rc<View>, existing: Option<Rewrite>, taken: Vec<String>, can_toggle: bool) {
@@ -1303,5 +1294,5 @@ fn render_protection(v: &Rc<View>, sb: bool, pc: bool, ss: SafeSearch) {
         }
         col.append(&g);
     }
-    v.content.append(&scrolled(&col));
+    show(v, &col);
 }
