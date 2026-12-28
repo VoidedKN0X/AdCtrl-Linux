@@ -4,6 +4,12 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-28)
+
+The app lock's PIN and your saved passwords are kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, AdCtrl says so and your old PIN keeps working. Your PIN and passwords also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in AdCtrl. With large text, the question about rules that changed on the server shows its buttons whole.
+
+Found by testing on a PC with the phone's system, and checked there with a stand-in server: a full storage, the change of keyring service, "Forgot PIN?" and 100 starts in a row. Checked on a Fairphone 6 with the same stand-in: the update from 1.0.25 with an app PIN and a fingerprint, a wrong PIN, and changing the PIN. Not tried: a real AdGuard Home server, a real finger.
+
 ## v1.0.25 (2026-12-28)
 
 AdGuard Home saves many settings as a whole: your list of rules, a client, the access list, the DNS settings. When somebody changed one of them elsewhere while its page was open in AdCtrl, your next change could overwrite that, going by the code. AdCtrl now reads the server again just before every change and sends only what you changed.

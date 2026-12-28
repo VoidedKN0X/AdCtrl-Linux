@@ -90,6 +90,9 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.26" date="2026-12-28">
+      <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.26</url>
+    </release>
     <release version="1.0.25" date="2026-12-28">
       <description>
         <p>AdGuard Home saves many settings as a whole: your list of rules, a client, the access list, the DNS settings. When somebody changed one of them elsewhere while its page was open in AdCtrl, your next change could overwrite that, going by the code. AdCtrl now reads the server again just before every change and sends only what you changed.</p>
