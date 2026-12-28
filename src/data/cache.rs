@@ -29,7 +29,7 @@ async fn key() -> Option<[u8; 32]> {
         return Some(k);
     }
     let read = |b: Vec<u8>| <[u8; 32]>::try_from(base64::engine::general_purpose::STANDARD.decode(b).ok()?).ok();
-    let k = match keyring(crate::app_id(), "data-key", Secret::Get).await.ok()? {
+    let k = match keyring(crate::app_id(), "data-key", Secret::GetKey).await.ok()? {
         Some(b) => read(b)?,
         None => {
             let mut k = [0u8; 32];
@@ -37,7 +37,7 @@ async fn key() -> Option<[u8; 32]> {
             let value = base64::engine::general_purpose::STANDARD.encode(k).into_bytes();
             keyring(crate::app_id(), "data-key", Secret::PutNew { label: "AdCtrl data key".into(), value }).await.ok()?;
             // Only a key that reads back is used.
-            read(keyring(crate::app_id(), "data-key", Secret::Get).await.ok()??)?
+            read(keyring(crate::app_id(), "data-key", Secret::GetKey).await.ok()??)?
         }
     };
     *KEY.lock().unwrap() = Some(k);

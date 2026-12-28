@@ -1,4 +1,5 @@
 {
+"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Es ist nicht klar, ob die neue PIN gespeichert wurde. Gib sie noch einmal ein. Bis das klappt, kann jede der beiden PINs die App öffnen.",
 "{host} gave an incomplete answer, so nothing was changed.": "{host} hat unvollständig geantwortet, daher wurde nichts geändert.",
 "This is the only client that may use AdGuard Home. Without it the list would be empty, and then every device could use AdGuard Home. Nothing was changed.": "Das ist der einzige Client, der AdGuard Home nutzen darf. Ohne ihn wäre die Liste leer, und dann könnte jedes Gerät AdGuard Home nutzen. Es wurde nichts geändert.",
 "This was removed or renamed on the server meanwhile. Nothing was changed.": "Das wurde inzwischen auf dem Server entfernt oder umbenannt. Es wurde nichts geändert.",
