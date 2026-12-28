@@ -255,7 +255,12 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     overlay.add_overlay(&bar_blur);
     // Large text held sideways: there is no room for "AdCtrl" above the tab's name as well.
     // (Before the wide one: of two that fit, the last one counts.)
-    let low = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxHeight, 420.0, adw::LengthUnit::Px));
+    // Only in a wide window: a step that switches takes the focus out of a text field, and
+    // upright it would switch as the keyboard opens.
+    let low = adw::Breakpoint::new(adw::BreakpointCondition::new_and(
+        adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxHeight, 420.0, adw::LengthUnit::Px),
+        adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 500.0, adw::LengthUnit::Px),
+    ));
     for m in &marks {
         low.add_setter(m, "visible", Some(&false.to_value()));
     }
