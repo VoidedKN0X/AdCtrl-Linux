@@ -810,7 +810,7 @@ fn save_rules_dialog(v: &Rc<View>, diff: Vec<syntax::DiffLine>, hints: usize, fr
 /// Somebody else changed the rules since the edit began: start again from theirs, or keep the text and save it knowingly.
 fn rules_changed(v: &Rc<View>) {
     let d = adw::AlertDialog::new(Some(t("The rules on the server have changed")), Some(t("Somebody or something else changed the custom rules since you began editing. Nothing was saved, and your text is still here.\n\nLoad the server's rules to start again from those; your text is then gone. Or keep your text: when you save again, AdCtrl first shows every line that would be added and removed.")));
-    d.add_responses(&[("keep", t("Keep my text")), ("load", t("Load the server's rules"))]);
+    d.add_responses(&[("keep", t("Keep my text")), ("load", t("Load the rules"))]);
     d.set_close_response("keep");
     let v2 = v.clone();
     d.connect_response(None, move |_, r| {

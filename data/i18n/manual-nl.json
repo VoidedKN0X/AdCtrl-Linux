@@ -4,7 +4,7 @@
 "This was removed or renamed on the server meanwhile. Nothing was changed.": "Dit is intussen op de server verwijderd of hernoemd. Er is niets veranderd.",
 "The rules on the server have changed": "De regels op de server zijn veranderd",
 "Somebody or something else changed the custom rules since you began editing. Nothing was saved, and your text is still here.\n\nLoad the server's rules to start again from those; your text is then gone. Or keep your text: when you save again, AdCtrl first shows every line that would be added and removed.": "Iemand of iets anders heeft de eigen regels veranderd sinds je begon te bewerken. Er is niets opgeslagen en je tekst staat er nog.\n\nLaad de regels van de server om daarmee opnieuw te beginnen; je tekst is dan weg. Of houd je tekst: als je opnieuw opslaat, toont AdCtrl eerst elke regel die erbij komt en verdwijnt.",
-"Load the server's rules": "De regels van de server laden",
+"Load the rules": "Regels laden",
 "Keep my text": "Mijn tekst houden",
 "GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-VRIJ · ZONDER TELEMETRIE · ARM64",
 "4194304 is 4 MB, AdGuard Home's default. 0 keeps the TTL the upstream gave.": "4194304 is 4 MB, de standaard van AdGuard Home. 0 behoudt de TTL die de upstream gaf.",
