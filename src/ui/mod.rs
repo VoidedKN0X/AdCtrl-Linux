@@ -11,6 +11,7 @@ pub mod fit;
 pub mod fmt;
 pub mod home;
 pub mod cover;
+pub mod calm;
 pub mod lock;
 pub mod overview;
 pub mod queries;

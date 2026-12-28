@@ -312,11 +312,12 @@ pub fn page(win: &Window) -> adw::NavigationPage {
 }
 
 /// Opening a tab, or the window, never puts the cursor in a search field (that would pop up the
-/// keyboard), as on Android; tapping the field does.
+/// keyboard), as on Android; tapping the field does. (The field of an open question keeps it.)
 fn no_text_focus(stack: &adw::ViewStack) {
     fn clear(w: &impl IsA<gtk::Widget>) {
         if let Some(r) = w.root()
             && r.focus().is_some_and(|f| f.is::<gtk::Text>())
+            && r.downcast_ref::<adw::ApplicationWindow>().is_none_or(|w| w.visible_dialog().is_none())
         {
             r.set_focus(None::<&gtk::Widget>);
         }
