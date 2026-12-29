@@ -589,11 +589,16 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     mt.set_background_rgba(Some(&gtk::gdk::RGBA::new(0.2, 0.83, 0.6, 0.3)));
     buf.tag_table().add(&mt);
     buf.set_text(draft.as_ref().map_or(&saved_text, |d| &d.text));
-    let numbers = gtk::Label::builder().css_classes(["line-numbers"]).yalign(0.0).xalign(1.0).build();
-    numbers.set_margin_start(6);
+    // (A text view as well: its lines are exactly as high as the rules' lines, a label's are not, and with 300 rules it was 5 lines off.)
+    let numbers = gtk::TextView::builder().monospace(true).css_classes(["line-numbers"]).justification(gtk::Justification::Right).editable(false).cursor_visible(false).focusable(false).can_target(false).accessible_role(gtk::AccessibleRole::Presentation).build();
+    // A text view asks for no width of its own: the longest number, unseen, gives it, at every text size.
+    let widest = gtk::Label::builder().css_classes(["line-numbers"]).margin_end(4).opacity(0.0).valign(gtk::Align::Start).accessible_role(gtk::AccessibleRole::Presentation).build();
+    let gutter = gtk::Overlay::builder().child(&widest).margin_start(6).build();
+    gutter.add_overlay(&numbers);
     let editor_row = hbox(4);
-    editor_row.append(&numbers);
+    editor_row.append(&gutter);
     editor_row.append(&tv);
+    crate::ui::widgets::follows_cursor(&tv);
     let hs = gtk::ScrolledWindow::builder().child(&editor_row).vexpand(true).min_content_height(120).build();
     let frame = vbox(0);
     frame.add_css_class("rules-frame");
@@ -608,7 +613,7 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     let update: Rc<dyn Fn()> = {
         let from = from.clone();
         let (buf, count, numbers, hints_btn, discard, save, saved, saved_text, hints_box, sid, search, matches, empty_note, hints_scroll, hb2, tv2) =
-            (buf.clone(), count.clone(), numbers.clone(), hints_btn.clone(), discard.clone(), save.clone(), saved.clone(), saved_text.clone(), hints_box.clone(), sid.clone(), search.clone(), matches.clone(), empty_note.clone(), hints_scroll.clone(), hints_btn.clone(), tv.clone());
+            (buf.clone(), count.clone(), (numbers.clone(), widest.clone()), hints_btn.clone(), discard.clone(), save.clone(), saved.clone(), saved_text.clone(), hints_box.clone(), sid.clone(), search.clone(), matches.clone(), empty_note.clone(), hints_scroll.clone(), hints_btn.clone(), tv.clone());
         Rc::new(move || {
             let text = buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string();
             let lines: Vec<&str> = text.split('\n').collect();
@@ -619,7 +624,12 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
             count.set_label(&if dirty { format!("{c} · {}", t("not saved")) } else { c });
             if dirty { count.add_css_class("accent") } else { count.remove_css_class("accent") }
             let hints = syntax::hints(&lines);
-            numbers.set_label(&(1..=lines.len()).map(|i| i.to_string()).collect::<Vec<_>>().join("\n"));
+            // (Not with each letter: with 2000 rules that made typing slower.)
+            let last = lines.len().to_string();
+            if numbers.1.label() != last {
+                numbers.1.set_label(&last);
+                numbers.0.buffer().set_text(&(1..=lines.len()).map(|i| i.to_string()).collect::<Vec<_>>().join("\n"));
+            }
             hints_btn.set_visible(!hints.is_empty());
             discard.set_visible(!ro && dirty);
             save.set_visible(!ro && dirty);
@@ -642,9 +652,8 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
                         let start = it;
                         it.forward_to_line_end();
                         buf2.select_range(&start, &it);
-                        let mut s = start;
-                        tv3.scroll_to_iter(&mut s, 0.1, false, 0.0, 0.0);
                         tv3.grab_focus();
+                        crate::ui::widgets::show_cursor(&tv3);
                     }
                 }));
                 if !ro {
@@ -720,9 +729,9 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
             let n = found.len() as i64;
             let i = ((mi.get() as i64 + delta).rem_euclid(n)) as usize;
             mi.set(i);
-            let (mut a, b) = found[i];
+            let (a, b) = found[i];
             buf.select_range(&a, &b);
-            tv.scroll_to_iter(&mut a, 0.1, false, 0.0, 0.0);
+            crate::ui::widgets::show_cursor(&tv);
             matches.set_label(&f("{current} of {total}", &[("current", &(i + 1)), ("total", &n)]));
         }
     };

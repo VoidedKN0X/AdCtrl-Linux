@@ -182,7 +182,7 @@ list.flat-list > row.activatable:hover { background: alpha(var(--window-fg-color
 .service-tile.on .service-letter { background: alpha(var(--ctrl-critical), 0.18); color: var(--ctrl-critical); }
 .rules-editor, .rules-editor text { font-family: monospace; font-size: 9.75pt; background: var(--card-bg-color); }
 .rules-frame { border-radius: 28px; padding: 10px 4px; }
-.line-numbers { font-family: monospace; font-size: 9.75pt; color: var(--ctrl-muted); }
+.line-numbers, .line-numbers text { font-family: monospace; font-size: 9.75pt; color: var(--ctrl-muted); background: none; }
 /* The app lock */
 .lock-badge { border-radius: 24px; background: var(--ctrl-container); color: var(--ctrl-on-container); min-width: 72px; min-height: 72px; }
 .brand { font-weight: 600; font-size: 9pt; letter-spacing: 2px; color: var(--ctrl-muted); }

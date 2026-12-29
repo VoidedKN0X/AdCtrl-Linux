@@ -343,7 +343,8 @@ pub fn client_page(win: &Window, key: String, persistent: bool) -> adw::Navigati
     let r: Rc<dyn Fn()> = {
         let (w, col, state, seen, render, page) = (win.clone(), col.clone(), state.clone(), seen.clone(), render.clone(), page.clone());
         Rc::new(move || {
-            let me = render.borrow().clone().unwrap();
+            // (An answer that comes after the page was closed: nothing to show it on any more.)
+            let Some(me) = render.borrow().clone() else { return };
             render_client(&w, &col, &page, &state, &seen, me);
         })
     };
