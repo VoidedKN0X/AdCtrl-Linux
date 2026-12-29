@@ -4,6 +4,16 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2026-12-29)
+
+The rules editor and the phone on its side. "Show" at a possible mistake, and Previous and Next in the search, now bring that line into view, also in a long rule; before, the list stayed where it was. Line numbers stay beside their own line in long lists. What you type in servers and custom rules stays in sight when the keyboard leaves only a low strip of the window.
+
+The Overview keeps its place when the connection notice comes or goes, and long lists of servers and clients keep their last lines when the phone is turned. With large text, headings, the search, notices and questions are shown whole.
+
+Repaired: AdCtrl could close by itself when you left a client's page before the server had answered.
+
+Found by testing on a PC with the phone's system, and checked there with made-up AdGuard Home servers, also with 2000 rules: typing in windows as low as the keyboard leaves, at normal and twice the text size, all pages upright and sideways, and 100 starts in a row. Checked on a Fairphone 6, also with a made-up server: "Show" and the search in the rules, the update from 1.0.26 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real AdGuard Home server, a real finger, and turning the phone itself. Known: at twice the text size with the phone on its side and the search open, the line found can lie behind the tab bar.
+
 ## v1.0.26 (2026-12-28)
 
 The app lock's PIN and your saved passwords are kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, AdCtrl says so and your old PIN keeps working. Your PIN and passwords also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in AdCtrl. With large text, the question about rules that changed on the server shows its buttons whole.
