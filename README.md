@@ -71,6 +71,7 @@ paused longer than expected, server unreachable, filter lists not updating, AdGu
 **push through ntfy** (AdCtrl subscribes to its own secret ntfy topic; anything that posts to the
 push address, such as a cron job on your router, makes it check at once), a live countdown while
 protection is paused, and a notification if a device's pause couldn't be ended.
+With [NtfyCtrl](https://github.com/VoidedKN0X/NtfyCtrl-Linux) installed and switched on, AdCtrl doesn't keep running for this: NtfyCtrl's small service wakes it for each push or check. It then only keeps running while a timed pause waits.
 
 **Safe by design**: AdCtrl only connects to the servers you added (every other address is refused,
 redirects are never followed), plain HTTP only for addresses on your own network or Tailscale (or AdGuard Home
@@ -159,7 +160,7 @@ countdown is a regular notification), the
 wallpaper's full Material You scheme (Phosh offers one accent colour, so "Colour from wallpaper"
 works the tones out from it, as Android does for its own colour), hiding notification text on the lock screen (that's Phosh's
 own setting), confirming "Forgot PIN?" with the phone's screen lock (its password instead), and
-the Android Keystore/StrongBox (passwords and keys live in the keyring, gnome-keyring, instead). On
+the Android Keystore (passwords and keys live in the keyring, gnome-keyring, instead). On
 Android the ntfy app receives pushes; here AdCtrl subscribes to the ntfy server itself, so it does
 connect to the ntfy server you enter.
 
