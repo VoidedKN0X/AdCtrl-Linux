@@ -285,20 +285,25 @@ fn render_lists(v: &Rc<View>, fs: FilteringStatus) {
         let head = hbox(8);
         let hl = label(&format!("{} · {}", if allow { t("Allowlists") } else { t("Blocklists") }, lists.len()), &["section-label"]);
         hl.set_hexpand(true);
-        // One line; the button beside it is short, because its full name doesn't fit in French and German.
-        // (Two when it is wider than the screen: large text.)
-        hl.set_wrap(false);
-        // (Beside it: the margins of the page and the button without its words.)
-        fit::line(&hl, 32 + 66 + 32);
+        // The button beside it is short, because its full name doesn't fit in French and German. Large text: no word is broken,
+        // the button stands below when there is no room beside.
+        hl.set_wrap(true);
+        hl.set_wrap_mode(gtk::pango::WrapMode::Word);
+        hl.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
         head.append(&hl);
         if !ro {
             let (v2, ex) = (v.clone(), existing.clone());
             let add = button(t("Add"), Some("list-add-symbolic"), move |_| list_sheet(&v2, None, allow, ex.clone()));
-            if let Some(c) = add.child().and_downcast::<adw::ButtonContent>() {
-                c.set_can_shrink(true);
-            }
             add.set_tooltip_text(Some(if allow { t("Add allowlist") } else { t("Add blocklist") }));
+            let mut w = add.child();
+            while let Some(x) = w {
+                if let Some(l) = x.downcast_ref::<gtk::Label>() {
+                    l.set_wrap(false);
+                }
+                w = x.last_child();
+            }
             head.append(&add);
+            fit::row(&head);
         }
         col.append(&head);
         if lists.is_empty() {

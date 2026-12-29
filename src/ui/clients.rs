@@ -136,6 +136,8 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     chips_box.set_margin_start(16);
     chips_box.set_margin_end(16);
     outer.append(&chips_box);
+    // (The header too: with suggested words above the keyboard it would push the field itself out of sight.)
+    crate::ui::room::only_with(win.widget(), header);
     crate::ui::room::only_with(win.widget(), &chips_box);
     let col = column();
     let body = vbox(0);

@@ -314,6 +314,7 @@ pub fn button(text: &str, icon_name: Option<&str>, on: impl Fn(&gtk::Button) + '
     // CtrlSecondaryButton: a raised pill without a border.
     b.add_css_class("secondary");
     b.connect_clicked(on);
+    crate::ui::fit::button(&b);
     b
 }
 
