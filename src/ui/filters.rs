@@ -1132,7 +1132,8 @@ fn render_rewrites(v: &Rc<View>, list: Vec<Rewrite>, all_enabled: Option<bool>, 
         }
         col.append(&g);
     }
-    let bar = hbox(8);
+    // (With large text the button left the search field no room.)
+    let bar = if large_text() { vbox(8) } else { hbox(8) };
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search rewrites")).hexpand(true).build();
     bar.append(&search);
     let keys: Vec<String> = list.iter().map(|r| r.key()).collect();

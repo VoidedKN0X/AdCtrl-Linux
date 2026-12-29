@@ -17,6 +17,18 @@ pub fn label(text: &str, classes: &[&str]) -> gtk::Label {
     l
 }
 
+/// Text of more than 1.25 times the normal size: what stood side by side goes below each other.
+pub fn large_text() -> bool {
+    gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304 * 5 / 4)
+}
+
+/// A domain that has to break in the middle breaks without a hyphen, which would read as part of it.
+pub fn no_hyphens(l: &gtk::Label) {
+    let a = gtk::pango::AttrList::new();
+    a.insert(gtk::pango::AttrInt::new_insert_hyphens(false));
+    l.set_attributes(Some(&a));
+}
+
 thread_local! {
     static WAITING: std::cell::RefCell<Vec<std::rc::Weak<dyn Fn()>>> = const { std::cell::RefCell::new(vec![]) };
     static PRESSED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
@@ -341,7 +353,7 @@ impl BackBar {
         back.add_css_class("back");
         back.set_action_name(Some("navigation.pop"));
         hb.pack_start(&back);
-        let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
+        let tl = gtk::Label::builder().label(title).xalign(0.0).max_width_chars(26 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
         hb.pack_start(&tl);
         let me = BackBar { hb, title: tl };
         me.set_title(title);

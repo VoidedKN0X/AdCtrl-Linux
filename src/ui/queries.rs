@@ -362,9 +362,13 @@ fn query_row(i: &QueryLogItem, names: &HashMap<i64, String>) -> gtk::ListBoxRow 
     h.set_margin_bottom(8);
     let col = vbox(2);
     col.set_hexpand(true);
-    let top = hbox(10);
-    top.append(&label(&fmt::query_time(&i.time), &["data"]));
-    top.append(&gtk::Label::builder().label(i.domain()).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
+    let time = label(&fmt::query_time(&i.time), &["data"]);
+    let domain = gtk::Label::builder().label(i.domain()).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).hexpand(true).css_classes(["heading"]).build();
+    // (With large text the date left the domain two letters: it gets a line of its own, the date goes below it.)
+    let large = large_text();
+    let top = if large { vbox(2) } else { hbox(10) };
+    top.append(if large { &domain } else { &time });
+    top.append(if large { &time } else { &domain });
     col.append(&top);
     let mut what = kind_label(k).to_string();
     if k == QueryKind::BlockedService && !i.service_name.is_empty() {
@@ -632,6 +636,7 @@ fn line(b: &gtk::Box, name: &str, value: &str) {
     h.append(&n);
     let v = label(value, &[]);
     v.set_hexpand(true);
+    no_hyphens(&v);
     v.set_selectable(true);
     h.append(&v);
     b.append(&h);
@@ -650,6 +655,7 @@ fn answer_line(b: &gtk::Box, a: &DnsAnswer) {
     h.append(&tl);
     let v = label(&a.value, &["mono"]);
     v.set_hexpand(true);
+    no_hyphens(&v);
     v.set_selectable(true);
     h.append(&v);
     if a.ttl > 0 {
@@ -676,6 +682,7 @@ fn detail(win: &Window, v: &Rc<View>, item: QueryLogItem) {
     top.append(&label(&fmt::query_time(&item.time), &["caption", "dim-label"]));
     b.append(&top);
     let dl = label(&item.domain(), &["title-3"]);
+    no_hyphens(&dl);
     b.append(&dl);
     if item.domain() != item.ascii_domain() && !item.ascii_domain().is_empty() {
         b.append(&label(&item.ascii_domain(), &["caption", "dim-label"]));
@@ -897,7 +904,10 @@ fn check_result(win: &Window, host: &str, r: &CheckHostResult, names: &HashMap<i
     } else {
         f("{domain} isn't blocked", &d)
     };
-    top.append(&label(&title, &["heading"]));
+    let tl = label(&title, &["heading"]);
+    tl.set_hexpand(true);
+    no_hyphens(&tl);
+    top.append(&tl);
     b.append(&top);
     b.append(&label(kind_label(k), &["caption", kind_class(k)]));
     if !r.service_name.is_empty() {

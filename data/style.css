@@ -69,6 +69,8 @@ entry, .rules-frame { background: var(--card-bg-color); box-shadow: inset 0 0 0 
 entry:focus-within { box-shadow: inset 0 0 0 2px var(--accent-color); }
 entry.search { min-height: 52px; padding: 0 14px; }
 row entry, row.entry { box-shadow: none; }
+/* (A field without a name of its own: the room kept for the name would push the text to the bottom.) */
+row.entry.untitled > box.header > .editable-area > label { font-size: 0.1px; margin: 0; padding: 0; }
 
 /* The floating tab bar (CtrlBottomBar): a 60 tall pill, 24 in from the screen edges and 12 above the
    bottom, in the bar tone (42% see-through, solid with "Reduce transparency") with a thin edge and a

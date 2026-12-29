@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::glib;
 use serde_json::Value;
 
 use crate::i18n::{f, t};
@@ -29,8 +30,8 @@ fn mode_text(m: &str) -> (&'static str, &'static str) {
 struct Form {
     loaded: DnsServer,
     now: RefCell<DnsServer>,
-    /// The notes under the fields, with their normal text.
-    notes: RefCell<Vec<(gtk::Label, String, fn(Bad) -> bool)>>,
+    /// The notes under the fields, with their normal text and their field.
+    notes: RefCell<Vec<(gtk::Label, String, fn(Bad) -> bool, glib::WeakRef<adw::EntryRow>)>>,
     mode_note: RefCell<Option<gtk::Label>>,
     /// Shown only with "own address", and only with an own client subnet.
     custom: RefCell<Vec<gtk::Widget>>,
@@ -43,15 +44,22 @@ impl Form {
     fn update(&self) {
         let now = self.now.borrow();
         let bad = now.problems();
-        for (l, hint, mine) in self.notes.borrow().iter() {
+        for (l, hint, mine, field) in self.notes.borrow().iter() {
             match bad.iter().copied().find(|b| mine(*b)) {
                 Some(b) => {
                     l.set_label(&problem(b));
                     l.add_css_class("error");
+                    // (The notes stand below the whole group: the field itself turns red too.)
+                    if let Some(e) = field.upgrade() {
+                        e.add_css_class("error");
+                    }
                 }
                 None => {
                     l.set_label(hint);
                     l.remove_css_class("error");
+                    if let Some(e) = field.upgrade() {
+                        e.remove_css_class("error");
+                    }
                 }
             }
             l.set_visible(!l.label().is_empty());
@@ -120,12 +128,20 @@ async fn load(win: &Window, col: &gtk::Box) {
 
 /// A text or number field in `g` with its note under it. `on` gets the text at every change.
 fn field(form: &Rc<Form>, g: &adw::PreferencesGroup, title: &str, value: &str, digits: bool, hint: &str, mine: fn(Bad) -> bool, on: impl Fn(&mut DnsServer, String) + 'static) -> [gtk::Widget; 2] {
-    let e = adw::EntryRow::builder().title(title).text(value).input_purpose(if digits { gtk::InputPurpose::Digits } else { gtk::InputPurpose::FreeForm }).build();
+    // (With large text a field cuts its name: the whole name stands in a row above it then.)
+    let above = large_text().then(|| row(title, None, None));
+    let e = adw::EntryRow::builder().title(if above.is_some() { "" } else { title }).text(value).input_purpose(if digits { gtk::InputPurpose::Digits } else { gtk::InputPurpose::FreeForm }).build();
     e.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
     let note = label("", &["caption", "dim-label"]);
+    if let Some(l) = above {
+        e.upcast_ref::<gtk::Widget>().update_property(&[gtk::accessible::Property::Label(title)]);
+        e.bind_property("visible", &l, "visible").sync_create().build();
+        g.add(&l);
+        e.add_css_class("untitled");
+    }
     g.add(&e);
     g.add(&note);
-    form.notes.borrow_mut().push((note.clone(), hint.to_string(), mine));
+    form.notes.borrow_mut().push((note.clone(), hint.to_string(), mine, e.downgrade()));
     let form = form.clone();
     e.connect_changed(move |e| {
         let text = e.text().trim().to_string();
@@ -203,7 +219,7 @@ fn build(win: &Window, col: &gtk::Box, d: DnsServer) {
     let allowlist = d.ratelimit_whitelist.as_ref().map(|list| {
         let (frame, tv) = text_area(&list.join("\n"), true, 2);
         let note = label("", &["caption", "dim-label"]);
-        form.notes.borrow_mut().push((note.clone(), t("One IP address per line.").to_string(), |b| matches!(b, Bad::Allowlist(_))));
+        form.notes.borrow_mut().push((note.clone(), t("One IP address per line.").to_string(), |b| matches!(b, Bad::Allowlist(_)), glib::WeakRef::new()));
         // The buffer isn't a widget (release.rs doesn't drop its handlers): it holds the form only weakly.
         let on: Rc<dyn Fn()> = {
             let (form, tv) = (Rc::downgrade(&form), tv.downgrade());
