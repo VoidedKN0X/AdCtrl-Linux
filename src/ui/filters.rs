@@ -76,6 +76,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     tabs.set_margin_top(4);
     // A scrollable tab row (PrimaryScrollableTabRow): the open section in the accent, underlined.
     tabs.add_css_class("section-tabs");
+    crate::ui::room::only_with(win.widget(), &tabs);
     outer.append(&tabs);
     outer.append(&v.content);
     let v3 = v.clone();

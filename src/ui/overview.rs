@@ -378,6 +378,15 @@ pub fn clean_ended_pauses(win: &Window) {
 }
 
 fn render_banner(v: &Rc<View>) {
+    let tall = v.banner.height();
+    fill_banner(v);
+    scrolled_past(&v.banner, tall);
+    if v.win.connection().error.is_some() || v.banner.first_child().is_none() {
+        say_out_of_sight(&v.banner, &v.win);
+    }
+}
+
+fn fill_banner(v: &Rc<View>) {
     clear(&v.banner);
     let c = v.win.connection();
     if let Some(e) = c.error {
@@ -443,21 +452,32 @@ fn scrolled_past(slot: &gtk::Box, before: i32) {
     if (before > 0) == slot.first_child().is_some() || !slot.is_mapped() || sc.vadjustment().value() < 1.0 {
         return;
     }
+    // (Filled twice before it was drawn: that is one notice, not two.)
+    let id = slot.as_ptr() as usize;
+    if !FOLLOWED.with(|f| f.borrow_mut().insert(id)) {
+        return;
+    }
     let (slot, left) = (slot.downgrade(), Cell::new(20));
     sc.add_tick_callback(move |sc, _| {
         left.set(left.get() - 1);
-        let Some(slot) = slot.upgrade().filter(|s| s.root().is_some() && left.get() > 0) else { return glib::ControlFlow::Break };
+        let done = || {
+            FOLLOWED.with(|f| f.borrow_mut().remove(&id));
+            glib::ControlFlow::Break
+        };
+        let Some(slot) = slot.upgrade().filter(|s| s.root().is_some() && left.get() > 0) else { return done() };
         let grown = slot.height() - before;
         if grown == 0 {
             return glib::ControlFlow::Continue;
         }
         let a = sc.vadjustment();
         a.set_value((a.value() + f64::from(grown)).max(0.0));
-        glib::ControlFlow::Break
+        done()
     });
 }
 
 thread_local! {
+    /// The notices whose height is being waited for.
+    static FOLLOWED: RefCell<std::collections::HashSet<usize>> = RefCell::default();
     /// The message below was shown since the connection went.
     static SAID: Cell<bool> = const { Cell::new(false) };
 }
