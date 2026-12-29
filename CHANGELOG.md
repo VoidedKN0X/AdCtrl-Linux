@@ -4,6 +4,10 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-30)
+
+with large text, long titles stay on the screen, a field's text stands in the middle of its row with its whole name above it, and long names in Queries and at Rewrites get more room. On the DNS server page a value that AdGuard Home can't take is now marked at the field itself. "Forgot PIN?" no longer resets anything when the app was unlocked while the phone's password prompt was open, and says so when you closed that prompt. A connected keyboard goes on typing the PIN after such a prompt.
+
 ## v1.0.27 (2026-12-29)
 
 The rules editor and the phone on its side. "Show" at a possible mistake, and Previous and Next in the search, now bring that line into view, also in a long rule; before, the list stayed where it was. Line numbers stay beside their own line in long lists. What you type in servers and custom rules stays in sight when the keyboard leaves only a low strip of the window.
