@@ -4,6 +4,16 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2026-12-30)
+
+**Fixed: a keyring that answers late.** If your phone's keyring still waits for its password when you type your PIN, the lock page now says "Waiting for the keyring" and AdCtrl opens by itself as soon as the password is given. Before, it gave up and you had to type the PIN again.
+
+**A server without a password** (added by importing your settings) now says that no password is saved on this phone and has a button "Enter the password". AdCtrl no longer sends an empty password to it.
+
+**Very large text:** the names of the tabs, page titles such as "Copy settings to another server", headings, the lines of the query log and the marks on the You page are whole instead of ending in "…".
+
+Tested on a Fairphone 6: updating over 1.0.29 with an app PIN, a wrong and a right PIN, five starts from the lock page, and large text. The rest was seen in the same system on a PC, with a made-up AdGuard Home server; the start was repeated 200 times there. Turning the phone itself and a finger on the screen were not tried.
+
 ## v1.0.29 (2026-12-30)
 
 With the phone on its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN" or how long to wait. Before, that text stayed out of sight when you had scrolled down to the lower digits. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.28 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: the lock page on its side at two text sizes with wrong PINs, the wait and the right PIN, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
