@@ -8,7 +8,6 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::glib;
-use serde_json::Value;
 
 use crate::i18n::{f, t};
 use crate::logic::dns_server::{self as ds, BLOCKING_MODES, Bad, DnsServer};

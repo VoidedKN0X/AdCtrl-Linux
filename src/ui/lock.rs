@@ -531,6 +531,26 @@ async fn owner_agrees(win: &Window, pad: &Pad) -> bool {
     yes
 }
 
+/// The lock can only go when the keyring is open, and its password question can take two minutes: asked before anything is
+/// deleted. False: it stayed shut, or the app was unlocked meanwhile; nothing may be erased.
+async fn keyring_opens(win: &Window, pad: &Pad) -> bool {
+    pad.set_enabled(false);
+    pad.set_message(t("Waiting for the keyring"), false);
+    pad.waits.set(true);
+    let at = lock::locks();
+    let open = rt::run(lock::keyring_opens()).await;
+    pad.waits.set(false);
+    pad.set_enabled(lock::lockout_remaining() == 0);
+    if !crate::ui::cover::shown(win.widget()) || lock::locks() != at || !pad.root.is_mapped() {
+        return false;
+    }
+    if !open {
+        pad.set_message(t("This phone's keyring didn't answer, so the lock is still on. Try again."), true);
+        pad.to_top();
+    }
+    open
+}
+
 /// "Forgot PIN?": removes every server and password and the statistics kept on the phone.
 fn forgot(win: &Window, pad: &Rc<Pad>) {
     let (w, pad) = (win.clone(), pad.clone());
@@ -540,7 +560,7 @@ fn forgot(win: &Window, pad: &Rc<Pad>) {
             let (w3, pad) = (w2.clone(), pad.clone());
             rt::spawn_local(async move {
                 // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-                if !owner_agrees(&w3, &pad).await {
+                if !owner_agrees(&w3, &pad).await || !keyring_opens(&w3, &pad).await {
                     return;
                 }
                 // Everything is deleted at the next start, which is now (reset.rs).
