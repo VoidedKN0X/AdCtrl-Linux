@@ -4,6 +4,18 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.31 (2026-12-30)
+
+**"Retry" after the keyring's password prompt was closed:** it didn't bring the prompt back, so AdCtrl showed nothing of your server until it was started again. "Retry" now asks for the password again, and the page loads by itself as soon as it's given. (Seen on a PC with the phone's system.)
+
+**Very large text:** the hints in empty fields get smaller letters instead of being cut off, and long words in the German texts break where they should.
+
+**Screen readers:** fields that only show a hint are read out with their name.
+
+**German dates** are written with their dot ("29. Dez. 2026").
+
+Tested on a PC with the phone's system and a made-up AdGuard Home server: 34 pages and small windows, light and dark, in normal and in very large text, in English, German and French, upright and on its side; the keyring shut, refused, and opened after 3, 15 and 25 seconds, with and without a PIN, and with the newer keyring service oo7, new and moved over; the PIN page with a keyboard and by touch, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6, also with the made-up server: the update from 1.0.30 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real AdGuard Home server, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.30 (2026-12-30)
 
 **Fixed: a keyring that answers late.** If your phone's keyring still waits for its password when you type your PIN, the lock page now says "Waiting for the keyring" and AdCtrl opens by itself as soon as the password is given. Before, it gave up and you had to type the PIN again.
