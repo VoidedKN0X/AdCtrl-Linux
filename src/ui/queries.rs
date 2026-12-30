@@ -380,7 +380,16 @@ fn query_row(i: &QueryLogItem, names: &HashMap<i64, String>) -> gtk::ListBoxRow 
     if i.cached {
         what.push_str(&format!(" · {}", t("from cache")));
     }
-    col.append(&gtk::Label::builder().label(&what).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).css_classes(["status", kind_class(k)]).build());
+    // (Large text: whole, on more lines.)
+    let more = |l: gtk::Label| {
+        if large {
+            l.set_wrap(true);
+            l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            l.set_lines(3);
+        }
+        l
+    };
+    col.append(&more(gtk::Label::builder().label(&what).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).css_classes(["status", kind_class(k)]).build()));
     let meta: Vec<String> = [
         Some(i.question.qtype.clone()).filter(|s| !s.is_empty()),
         Some(i.client_label()).filter(|s| !s.is_empty()),
@@ -390,7 +399,7 @@ fn query_row(i: &QueryLogItem, names: &HashMap<i64, String>) -> gtk::ListBoxRow 
     .into_iter()
     .flatten()
     .collect();
-    col.append(&gtk::Label::builder().label(meta.join(" · ")).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).css_classes(["data"]).build());
+    col.append(&more(gtk::Label::builder().label(meta.join(" · ")).ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).css_classes(["data"]).build()));
     h.append(&col);
     let img = gtk::Image::from_icon_name(kind_icon(k));
     img.add_css_class(kind_class(k));

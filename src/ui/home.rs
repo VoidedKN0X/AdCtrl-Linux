@@ -7,7 +7,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 use crate::i18n::t;
-use crate::ui::{clients, filters, overview, queries, window::Window, you};
+use crate::ui::{clients, filters, overview, queries, widgets, window::Window, you};
 
 /// The profile picture (ProfileButton): a 44 circle with the server's initial (or the account
 /// picture), and a small accent dot while the server answers.
@@ -50,7 +50,7 @@ fn tab_head(win: &Window, name: &str, title: &str) -> TabHead {
     hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
     col.set_valign(gtk::Align::Center);
-    let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-title"]).build();
+    let tl = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-title"]).build();
     let sub = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-sub"]).build();
     let mut mark = None;
     if name == "overview" {
@@ -65,6 +65,7 @@ fn tab_head(win: &Window, name: &str, title: &str) -> TabHead {
         mark = Some(m);
     }
     hb.pack_start(&col);
+    widgets::title_fits(&tl, &hb);
     hb.pack_end(&profile_button(win));
     TabHead { hb, sub, mark }
 }
@@ -78,6 +79,7 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
     bar.add_css_class("ctrl-tabbar");
     bar.set_valign(gtk::Align::End);
     let mut parts: Vec<(&'static str, gtk::Button)> = vec![];
+    let mut names: Vec<gtk::Label> = vec![];
     for (name, title, icon_name) in tabs {
         let pill = gtk::Box::builder().css_classes(["tab-pill"]).halign(gtk::Align::Center).build();
         let img = gtk::Image::from_icon_name(icon_name);
@@ -102,8 +104,28 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
             st.set_visible_child_name(n);
         });
         bar.append(&b);
+        names.push(label);
         parts.push((name, b));
     }
+    // Large text: a quarter of the bar is less than "Übersicht" needs. All four get the same smaller letters.
+    crate::ui::fit::when_sized(&bar, move |_, width| {
+        use gtk::pango::{AttrFloat, AttrList, EllipsizeMode};
+        let room = (width - 2 * 24 - 2 * 7) / 4 - 4;
+        let widest = names.iter().map(|l| {
+            l.set_attributes(None);
+            l.set_ellipsize(EllipsizeMode::None);
+            l.measure(gtk::Orientation::Horizontal, -1).1
+        });
+        let widest = widest.max().unwrap_or(0);
+        for l in &names {
+            if widest > room && room > 0 {
+                let small = AttrList::new();
+                small.insert(AttrFloat::new_scale(f64::max(room as f64 / widest as f64 * 0.96, 0.65)));
+                l.set_attributes(Some(&small));
+            }
+            l.set_ellipsize(EllipsizeMode::End);
+        }
+    });
     let update = move |st: &adw::ViewStack| {
         let cur = st.visible_child_name();
         for (name, b) in &parts {

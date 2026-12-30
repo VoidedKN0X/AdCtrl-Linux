@@ -367,15 +367,17 @@ pub enum NotSent {
     Locked,
     /// It's sealed and can't be opened any more, though AdCtrl is unlocked.
     Damaged,
+    /// None is saved (yet: the server came with imported settings).
+    Missing,
 }
 
-/// The password to sign in with. Empty only when none is saved: an empty one counts as a wrong one on the server.
+/// The password to sign in with. Never an empty one: that counts as a wrong one on the server.
 pub async fn password_to_send(id: &str) -> Result<String, NotSent> {
     use crate::data::lock;
     if let Some(p) = cache_get(id) {
         return Ok(p);
     }
-    let Some(stored) = stored_secret(id).await.map_err(|()| NotSent::Keyring)? else { return Ok(String::new()) };
+    let Some(stored) = stored_secret(id).await.map_err(|()| NotSent::Keyring)?.filter(|s| !s.is_empty()) else { return Err(NotSent::Missing) };
     if !lock::is_sealed(&stored) {
         return Ok(stored);
     }
@@ -593,7 +595,7 @@ mod tests {
         // One that is cut off is damaged, not "no password".
         let whole = stored_secret("two-a").await.unwrap().unwrap();
         assert_eq!(password_to_send("two-a").await, Ok("secret-a".into()));
-        assert_eq!(password_to_send("nobody").await, Ok(String::new()));
+        assert_eq!(password_to_send("nobody").await, Err(NotSent::Missing));
         assert!(write_stored("two-a", "Home", &whole[..whole.len() - 6]).await);
         forget_secrets();
         assert_eq!(password_to_send("two-a").await, Err(NotSent::Damaged));

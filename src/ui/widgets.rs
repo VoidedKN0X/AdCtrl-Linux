@@ -141,6 +141,20 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     let g = adw::PreferencesGroup::new();
     if let Some(t) = title {
         g.set_title(&glib::markup_escape_text(t));
+        // (It has the whole width: a long one goes on in a second line in large text.)
+        fn wrap(w: &gtk::Widget) {
+            if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                l.set_wrap(true);
+                l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            }
+            let mut c = w.first_child();
+            while let Some(x) = c {
+                wrap(&x);
+                c = x.next_sibling();
+            }
+        }
+        wrap(g.upcast_ref());
     }
     if let Some(f) = footer {
         let l = label(f, &["dim-label", "caption"]);
@@ -337,6 +351,76 @@ pub fn round_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     b
 }
 
+/// The title of a top bar: up to three lines at large text, two else, then "…". A word that alone is wider than the room
+/// the buttons leave gets smaller letters first, and breaks only when they'd be too small. `bar`: what stands in the bar.
+pub fn title_fits(title: &gtk::Label, bar: &adw::HeaderBar) {
+    fn fit(l: &gtk::Label, room: i32) {
+        use gtk::pango::{AttrFloat, AttrList, EllipsizeMode, WrapMode};
+        l.set_attributes(None);
+        if room <= 0 {
+            return;
+        }
+        l.set_lines(if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304) { 3 } else { 2 });
+        l.set_ellipsize(EllipsizeMode::None);
+        l.set_wrap_mode(WrapMode::Word);
+        let mut scale = 1.0;
+        for _ in 0..3 {
+            let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+            if word <= room {
+                break;
+            }
+            scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+            let small = AttrList::new();
+            small.insert(AttrFloat::new_scale(scale));
+            l.set_attributes(Some(&small));
+        }
+        l.set_wrap_mode(WrapMode::WordChar);
+        l.set_ellipsize(EllipsizeMode::End);
+        // (The bar gives a title the width that its height asks for, also when that runs off the screen.)
+        for _ in 0..5 {
+            let high = l.measure(gtk::Orientation::Vertical, room).1;
+            if scale <= 0.65 || l.measure(gtk::Orientation::Horizontal, high).0 <= room {
+                break;
+            }
+            scale = f64::max(scale * 0.93, 0.65);
+            let small = AttrList::new();
+            small.insert(AttrFloat::new_scale(scale));
+            l.set_attributes(Some(&small));
+        }
+    }
+    // (The bar's own padding, and the gaps between what stands in it.)
+    fn beside(l: &gtk::Label, bar: &adw::HeaderBar) -> i32 {
+        fn walk(w: &gtk::Widget, title: &gtk::Widget) -> i32 {
+            if w == title || !w.is_visible() {
+                return 0;
+            }
+            if w.is::<gtk::Button>() || w.is::<gtk::MenuButton>() {
+                return w.measure(gtk::Orientation::Horizontal, -1).1 + 7;
+            }
+            let (mut sum, mut c) = (0, w.first_child());
+            while let Some(x) = c {
+                sum += walk(&x, title);
+                c = x.next_sibling();
+            }
+            sum
+        }
+        walk(bar.upcast_ref(), l.upcast_ref()) + 40
+    }
+    let b = bar.downgrade();
+    let again = move |l: &gtk::Label, width: i32| {
+        if let Some(b) = b.upgrade().filter(|_| width > 0) {
+            fit(l, width - beside(l, &b));
+        }
+    };
+    let b2 = again.clone();
+    crate::ui::fit::when_sized(title, move |l, width| again(l, width));
+    title.connect_label_notify(move |l| {
+        if l.is_mapped() {
+            b2(l, l.root().map_or(0, |r| r.width()));
+        }
+    });
+}
+
 /// A pushed screen's top bar (ScreenTopBar): a 44 round back button, then the title (20, semibold)
 /// on the left, and actions on the right ([pack_end]).
 #[derive(Clone)]
@@ -355,6 +439,7 @@ impl BackBar {
         hb.pack_start(&back);
         let tl = gtk::Label::builder().label(title).xalign(0.0).max_width_chars(26 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
         hb.pack_start(&tl);
+        title_fits(&tl, &hb);
         let me = BackBar { hb, title: tl };
         me.set_title(title);
         me

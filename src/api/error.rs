@@ -18,6 +18,8 @@ pub enum AghError {
     /// The saved password can't be opened any more, though the keyring answered and AdCtrl is unlocked. Nothing was sent: an empty
     /// password would count as a wrong one on the server.
     PasswordDamaged,
+    /// No password is saved for this server (yet: it came with imported settings). Nothing was sent.
+    PasswordMissing,
     /// 403 or 429 to the status itself, with its wording: the sign-in is wrong (older versions), or the address is blocked for a while.
     SignInRefused(Option<String>),
     /// 403, with AdGuard Home's own wording.
@@ -90,6 +92,7 @@ impl AghError {
             AghError::Unauthorized => t("Wrong username or password. After several wrong passwords (5 by default), AdGuard Home blocks sign-ins from your address for a while (15 minutes by default), even with the right password.").into(),
             AghError::SignInRefused(_) => t("AdGuard Home refuses this sign-in. The username or password is wrong, or it blocks your address for a while after several wrong ones (15 minutes by default). AdCtrl doesn't keep trying: wait, then try again.").into(),
             AghError::PasswordDamaged => t("The saved sign-in for this server can't be read any more. Enter it again.").into(),
+            AghError::PasswordMissing => t("No password is saved for this server on this phone. Enter it to sign in.").into(),
             AghError::Forbidden(_) => t("AdGuard Home refused this request.").into(),
             AghError::NotAdGuard => f("{host} answered, but not like AdGuard Home. Check the address and port: it's the one you open AdGuard Home's web interface on.", &[("host", &host)]),
             AghError::Redirect(None) => f("{host} answered with a redirect. AdCtrl never follows redirects, so enter the address AdGuard Home actually runs on (often its https:// address).", &[("host", &host)]),

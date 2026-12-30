@@ -187,6 +187,7 @@ impl AghClient {
                     Ok(p) => return Ok(p),
                     Err(NotSent::Keyring) => return Err(AghError::Keyring),
                     Err(NotSent::Damaged) => return Err(AghError::PasswordDamaged),
+                    Err(NotSent::Missing) => return Err(AghError::PasswordMissing),
                     Err(NotSent::Locked) if write || !matches!(mode, Mode::Ui) => return Err(AghError::Cancelled),
                     Err(NotSent::Locked) => crate::data::lock::wait_unlocked().await,
                 },

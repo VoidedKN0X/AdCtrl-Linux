@@ -513,10 +513,11 @@ pub fn connection_banner(win: &Window, e: &crate::api::AghError) -> gtk::Box {
     b.append(&h);
     let actions = hbox(4);
     actions.set_halign(gtk::Align::End);
-    if matches!(e, PinMismatch | Unauthorized | SignInRefused(_) | PasswordDamaged | UntrustedCertificate | Redirect(_) | CleartextRefused) {
+    if matches!(e, PinMismatch | Unauthorized | SignInRefused(_) | PasswordDamaged | PasswordMissing | UntrustedCertificate | Redirect(_) | CleartextRefused) {
         let text = match e {
             PinMismatch | UntrustedCertificate => t("Check again"),
             Unauthorized | SignInRefused(_) | PasswordDamaged => t("Sign in again"),
+            PasswordMissing => t("Enter the password"),
             _ => t("Change address or sign-in"),
         };
         let w = win.clone();
@@ -805,7 +806,8 @@ fn hero(v: &Rc<View>, stats: &Stats, range: Option<&str>, p: Protection) -> gtk:
     b.add_css_class("ctrl-hero");
     let top = hbox(8);
     let title = [Some(t("Blocked by filters")), range].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-    let l = gtk::Label::builder().label(&title).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label"]).build();
+    let l = label(&title, &["dim-label"]);
+    l.set_hexpand(true);
     top.append(&l);
     let chip = hbox(6);
     chip.add_css_class("status-chip");
