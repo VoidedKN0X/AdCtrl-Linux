@@ -802,6 +802,8 @@ async fn ask(win: &Window) -> bool {
     let (tx, rx) = async_channel::bounded::<bool>(1);
     let b = vbox(10);
     let entry = gtk::PasswordEntry::builder().placeholder_text(t("Enter your PIN")).build();
+    crate::ui::hint::fits(&entry);
+    crate::ui::widgets::said_as(&entry, t("Enter your PIN"));
     b.append(&entry);
     let msg = label("", &["error", "caption"]);
     b.append(&msg);

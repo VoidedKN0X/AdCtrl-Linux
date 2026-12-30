@@ -131,6 +131,7 @@ fn field(form: &Rc<Form>, g: &adw::PreferencesGroup, title: &str, value: &str, d
     // (With large text a field cuts its name: the whole name stands in a row above it then.)
     let above = large_text().then(|| row(title, None, None));
     let e = adw::EntryRow::builder().title(if above.is_some() { "" } else { title }).text(value).input_purpose(if digits { gtk::InputPurpose::Digits } else { gtk::InputPurpose::FreeForm }).build();
+    crate::ui::hint::fits(&e);
     e.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
     let note = label("", &["caption", "dim-label"]);
     if let Some(l) = above {

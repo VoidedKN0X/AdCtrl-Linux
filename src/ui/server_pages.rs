@@ -133,11 +133,11 @@ fn lease_time(s: i64) -> String {
     if s <= 0 {
         "—".into()
     } else if s % 86_400 == 0 {
-        f("{n} days", &[("n", &(s / 86_400))])
+        plural(s / 86_400, "{n} day", "{n} days", &[])
     } else if s % 3_600 == 0 {
-        f("{n} hours", &[("n", &(s / 3_600))])
+        plural(s / 3_600, "{n} hour", "{n} hours", &[])
     } else {
-        f("{n} minutes", &[("n", &(s / 60))])
+        plural(s / 60, "{n} minute", "{n} minutes", &[])
     }
 }
 

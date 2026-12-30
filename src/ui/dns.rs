@@ -206,8 +206,11 @@ fn build_dns(win: &Window, col: &gtk::Box, d: DnsSettings) {
     let g = group(Some(t("Cache")), None);
     let cache = adw::SwitchRow::builder().title(t("DNS cache")).subtitle(t("Answer repeated queries from memory")).active(d.cache_enabled.unwrap_or(d.cache_size > 0)).build();
     let size = adw::EntryRow::builder().title(t("Cache size (bytes)")).text(d.cache_size.to_string()).input_purpose(gtk::InputPurpose::Digits).build();
+    crate::ui::hint::fits(&size);
     let ttl_min = adw::EntryRow::builder().title(t("Minimum TTL (seconds)")).text(d.cache_ttl_min.to_string()).input_purpose(gtk::InputPurpose::Digits).build();
+    crate::ui::hint::fits(&ttl_min);
     let ttl_max = adw::EntryRow::builder().title(t("Maximum TTL (seconds)")).text(d.cache_ttl_max.to_string()).input_purpose(gtk::InputPurpose::Digits).build();
+    crate::ui::hint::fits(&ttl_max);
     let optimistic = adw::SwitchRow::builder().title(t("Optimistic caching")).subtitle(t("Answer from the cache even after an entry expired, and refresh it in the background")).active(d.cache_optimistic).build();
     for r in [cache.upcast_ref::<gtk::Widget>(), size.upcast_ref(), ttl_min.upcast_ref(), ttl_max.upcast_ref(), optimistic.upcast_ref()] {
         g.add(r);

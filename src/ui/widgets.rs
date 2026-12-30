@@ -293,7 +293,48 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
 /// A row of filter chips (toggle buttons), one selected.
 pub fn chips<T: Clone + PartialEq + 'static>(items: Vec<(T, String)>, selected: Option<T>, on: impl Fn(T) + 'static) -> gtk::ScrolledWindow {
     let b = chip_row(items, selected, on);
-    gtk::ScrolledWindow::builder().child(&b).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build()
+    let sc = gtk::ScrolledWindow::builder().child(&b).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build();
+    keep_chosen_in_view(&sc, &b);
+    sc
+}
+
+/// The chosen chip is always in view, also one past the edge (large text, a page opened on it).
+fn keep_chosen_in_view(sc: &gtk::ScrolledWindow, chips: &gtk::Box) {
+    let show = {
+        let (sc, chips) = (sc.downgrade(), chips.downgrade());
+        Rc::new(move || {
+            let (Some(sc), Some(chips)) = (sc.upgrade(), chips.upgrade()) else { return };
+            let mut c = chips.first_child();
+            while let Some(w) = c {
+                if w.downcast_ref::<gtk::ToggleButton>().is_some_and(|b| b.is_active()) {
+                    if let Some(r) = w.compute_bounds(&chips) {
+                        let room = (chips.margin_start() + chips.margin_end()) as f32;
+                        sc.hadjustment().clamp_page(r.x() as f64, (r.x() + r.width() + room) as f64);
+                    }
+                    return;
+                }
+                c = w.next_sibling();
+            }
+        })
+    };
+    // (Laid out for the first time, or for another width.)
+    let s2 = show.clone();
+    sc.hadjustment().connect_changed(move |_| {
+        let s = s2.clone();
+        glib::idle_add_local_once(move || s());
+    });
+    let mut c = chips.first_child();
+    while let Some(w) = c {
+        if let Some(b) = w.downcast_ref::<gtk::ToggleButton>() {
+            let s = show.clone();
+            b.connect_toggled(move |b| {
+                if b.is_active() {
+                    s();
+                }
+            });
+        }
+        c = w.next_sibling();
+    }
 }
 
 /// The chips without their own scrolling.
@@ -550,20 +591,36 @@ pub fn confirm(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, confirm_
 /// A bottom sheet on the phone (CtrlSheet): a dialog with a title and scrolling content.
 pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk::Widget>) -> adw::Dialog {
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::builder().show_title(false).build();
-    // The sheet's title on the left, 20 and semibold, as on Android.
-    let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["sheet-title"]).margin_start(8).build();
-    hb.pack_start(&tl);
-    tv.add_top_bar(&hb);
+    // The sheet's title on the left, 20 and semibold, as on Android; on more lines in large text.
+    let tl = gtk::Label::builder().label(title).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["sheet-title"]).build();
+    let close = gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Close")).valign(gtk::Align::Start).css_classes(["circular"]).build();
+    let bar = gtk::Box::builder().spacing(8).margin_top(8).margin_bottom(8).margin_start(16).margin_end(8).build();
+    bar.append(&tl);
+    bar.append(&close);
+    tv.add_top_bar(&bar);
     let s = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).child(content).build();
     tv.set_content(Some(&s));
     let d = adw::Dialog::builder().child(&tv).content_width(480).title(title).css_classes(["ctrl-sheet"]).build();
+    let d2 = d.downgrade();
+    close.connect_clicked(move |_| {
+        if let Some(d) = d2.upgrade() {
+            d.close();
+        }
+    });
+    // (The first field has the focus, not the button that closes it.)
+    let inside = content.as_ref().downgrade();
+    d.connect_map(move |_| {
+        if let Some(c) = inside.upgrade() {
+            c.child_focus(gtk::DirectionType::TabForward);
+        }
+    });
     d.present(Some(parent));
     d
 }
 
 pub fn entry_row(title: &str, text: &str) -> adw::EntryRow {
     let e = adw::EntryRow::builder().title(title).text(text).build();
+    crate::ui::hint::fits(&e);
     e
 }
 
@@ -734,4 +791,15 @@ fn line_in_sight(v: &gtk::TextView, page: &gtk::ScrolledWindow) {
         return;
     };
     a.set_value(a.value() + by);
+}
+
+/// The name of a field for a screen reader, where the field shows it as a hint only.
+pub fn said_as(e: &impl IsA<gtk::Editable>, name: &str) {
+    let e: &gtk::Editable = e.as_ref();
+    // (An entry has the focus itself; in an entry row it is the text in it, named by a label that may be empty.)
+    e.update_property(&[gtk::accessible::Property::Label(name)]);
+    if let Some(typed) = e.delegate().and_downcast::<gtk::Text>() {
+        typed.reset_relation(gtk::AccessibleRelation::LabelledBy);
+        typed.update_property(&[gtk::accessible::Property::Label(name)]);
+    }
 }

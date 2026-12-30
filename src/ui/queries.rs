@@ -142,7 +142,9 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     header.pack_end(&live_btn);
     header.pack_end(&check);
     let outer = vbox(4);
-    let entry = gtk::SearchEntry::builder().placeholder_text(t("Search domains or clients")).build();
+    let entry = gtk::SearchEntry::builder().placeholder_text(t("Domains or clients")).build();
+    crate::ui::hint::fits(&entry);
+    crate::ui::widgets::said_as(&entry, t("Domains or clients"));
     entry.set_margin_start(16);
     entry.set_margin_end(16);
     entry.set_margin_top(4);
@@ -334,9 +336,9 @@ fn render_chips(v: &Rc<View>) {
         let o = gtk::Button::builder().label(t("Open client")).css_classes(["chip"]).build();
         o.connect_clicked(move |_| w.push(&crate::ui::clients::client_page(&w, client.clone(), false)));
         row.append(&o);
-        v.entry.set_placeholder_text(Some(t("Search this client's domains")));
+        v.entry.set_placeholder_text(Some(t("This client's domains")));
     } else {
-        v.entry.set_placeholder_text(Some(t("Search domains or clients")));
+        v.entry.set_placeholder_text(Some(t("Domains or clients")));
     }
     let v2 = v.clone();
     let ch = chip_row(QueryFilter::ALL.iter().map(|q| (*q, filter_label(*q).to_string())).collect(), Some(s.filter()), move |q| {
@@ -638,10 +640,14 @@ fn protocol_label(p: &str) -> &'static str {
 }
 
 fn line(b: &gtk::Box, name: &str, value: &str) {
-    let h = hbox(8);
+    // (In large text the value goes below its name: beside it there is room for a few letters only.)
+    let large = crate::ui::widgets::large_text();
+    let h = if large { vbox(0) } else { hbox(8) };
     let n = label(name, &["dim-label"]);
-    n.set_width_chars(14);
-    n.set_max_width_chars(14);
+    if !large {
+        n.set_width_chars(14);
+        n.set_max_width_chars(14);
+    }
     h.append(&n);
     let v = label(value, &[]);
     v.set_hexpand(true);
@@ -830,10 +836,12 @@ pub fn check_host_page(win: &Window, host: String, client: String) -> adw::Navig
     col.append(&label(t("See how AdGuard Home would answer a domain: whether it's blocked, and by which rule and list."), &["dim-label"]));
     let fields = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     let he = adw::EntryRow::builder().title(t("Domain")).text(&host).build();
+    crate::ui::hint::fits(&he);
     he.set_input_purpose(gtk::InputPurpose::Url);
     fields.append(&he);
     let with_client = win.server().map(|s| s.agh_version().check_host_client()).unwrap_or(true);
     let ce = adw::EntryRow::builder().title(t("Client (optional)")).text(&client).visible(with_client).build();
+    crate::ui::hint::fits(&ce);
     ce.set_tooltip_text(Some(t("IP address or ClientID")));
     fields.append(&ce);
     col.append(&fields);

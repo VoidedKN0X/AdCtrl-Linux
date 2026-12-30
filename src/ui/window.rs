@@ -227,8 +227,10 @@ impl Window {
         }
     }
 
-    /// The user asks: one request goes out also with a sign-in that the server refused (api/signin.rs).
+    /// The user asks: one request goes out also with a sign-in that the server refused (api/signin.rs), and the keyring
+    /// may show its password prompt once more.
     pub fn ask_again(&self) {
+        crate::data::guard::ask_again();
         if let Some(s) = self.server() {
             crate::api::signin::ask_again(&s);
         }

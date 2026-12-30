@@ -567,6 +567,8 @@ fn render_rules(v: &Rc<View>, fs: FilteringStatus) {
     outer.append(&bar);
     let search_bar = hbox(4);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search rules")).hexpand(true).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Search rules"));
     let matches = label("", &["caption", "dim-label"]);
     let prev = gtk::Button::builder().icon_name("go-up-symbolic").tooltip_text(t("Previous")).css_classes(["flat"]).build();
     let next = gtk::Button::builder().icon_name("go-down-symbolic").tooltip_text(t("Next")).css_classes(["flat"]).build();
@@ -879,6 +881,8 @@ fn render_services(v: &Rc<View>, services: Vec<BlockedService>, cfg: BlockedServ
     g.add(&nav_row(t("Pause schedule"), Some(&if cfg.schedule.is_empty() { t("Blocked services are blocked all the time").to_string() } else { schedule_summary(&cfg.schedule) }), Some("x-office-calendar-symbolic"), move || schedule_sheet(&v2, sch.clone(), ro)));
     col.append(&g);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search services")).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Search services"));
     col.append(&search);
     let blocked: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(cfg.ids.clone()));
     let only_blocked = Rc::new(Cell::new(false));
@@ -1135,6 +1139,8 @@ fn render_rewrites(v: &Rc<View>, list: Vec<Rewrite>, all_enabled: Option<bool>, 
     // (With large text the button left the search field no room.)
     let bar = if large_text() { vbox(8) } else { hbox(8) };
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search rewrites")).hexpand(true).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Search rewrites"));
     bar.append(&search);
     let keys: Vec<String> = list.iter().map(|r| r.key()).collect();
     if !ro {

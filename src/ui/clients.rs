@@ -128,7 +128,9 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
         });
         header.pack_end(&add);
     }
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Search names, addresses or tags")).build();
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Names, addresses or tags")).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Names, addresses or tags"));
     search.set_margin_start(16);
     search.set_margin_end(16);
     outer.append(&search);
@@ -643,16 +645,19 @@ fn render_client(win: &Window, col: &gtk::Box, page: &adw::NavigationPage, state
             }
         }
         let can_block = !rules::blockable(&ids).is_empty();
+        let block_tile = crate::ui::widgets::row_tile("adctrl-block-symbolic");
         let set_block_row = {
-            let br = block_row.clone();
+            let (br, tile) = (block_row.clone(), block_tile.clone());
             move |blocked: bool| {
                 br.set_title(if blocked { t("Unblock this client") } else { t("Block this client") });
                 br.set_subtitle(if !can_block { t("Only IP addresses, CIDR ranges and ClientIDs can be blocked, not MAC addresses") } else if blocked { t("Let it use AdGuard Home again") } else { t("AdGuard Home stops answering all of its DNS queries") });
-                if blocked { br.remove_css_class("error") } else { br.add_css_class("error") }
+                for w in [br.upcast_ref::<gtk::Widget>(), tile.upcast_ref()] {
+                    if blocked { w.remove_css_class("error") } else { w.add_css_class("error") }
+                }
             }
         };
+        block_row.add_prefix(&block_tile);
         set_block_row(access_blocked);
-        block_row.add_prefix(&gtk::Image::from_icon_name("adctrl-block-symbolic"));
         block_row.set_activatable(can_block);
         let (w, ids2, name2, allowlist, bc, again2) = (win.clone(), ids.clone(), name.clone(), d.access.allowlist_mode(), blocked_cell.clone(), again.clone());
         block_row.connect_activated(move |_| {
@@ -775,6 +780,8 @@ fn services_picker(win: &Window, all: Vec<BlockedService>, initial: Vec<String>,
     b.set_margin_end(16);
     b.set_margin_bottom(20);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search services")).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Search services"));
     b.append(&search);
     let lb = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     let mut checks = vec![];

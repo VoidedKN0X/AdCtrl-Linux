@@ -1214,6 +1214,8 @@ fn schedule_dialog(v: &Rc<View>, server: &crate::data::servers::Server) {
     let b = vbox(12);
     b.append(&label(t("AdGuard Home can't do this by itself, so your phone sends the pause at that time. It needs a connection to the server then, and it may run late when the phone was asleep; the pause still ends at the planned time. AdGuard Home switches protection back on by itself."), &["dim-label"]));
     let time = gtk::Entry::builder().placeholder_text(t("Time (24-hour, like 21:00)")).text(s.as_ref().map(|s| format!("{:02}:{:02}", s.minute_of_day / 60, s.minute_of_day % 60)).unwrap_or_else(|| "21:00".into())).max_length(5).input_purpose(gtk::InputPurpose::Digits).build();
+    crate::ui::hint::fits(&time);
+    crate::ui::widgets::said_as(&time, t("Time (24-hour, like 21:00)"));
     b.append(&label(t("Time (24-hour, like 21:00)"), &["caption", "dim-label"]));
     b.append(&time);
     let duration = Rc::new(Cell::new(s.as_ref().map(|s| s.duration_ms).filter(|d| SCHEDULE_DURATIONS.iter().any(|x| x.0 == *d)).unwrap_or(3_600_000)));

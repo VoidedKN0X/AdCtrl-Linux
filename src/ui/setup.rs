@@ -59,9 +59,13 @@ pub fn page(win: &Window, existing: Option<Server>, first: bool) -> adw::Navigat
     }
     let fields = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     let address = adw::EntryRow::builder().title(t("Address")).text(existing.as_ref().map(|s| s.url.as_str()).unwrap_or("")).input_purpose(gtk::InputPurpose::Url).build();
+    crate::ui::hint::fits(&address);
     let name = adw::EntryRow::builder().title(t("Name (optional)")).text(existing.as_ref().map(|s| s.name.as_str()).unwrap_or("")).build();
+    crate::ui::hint::fits(&name);
     let username = adw::EntryRow::builder().title(t("Username")).text(existing.as_ref().map(|s| s.username.as_str()).unwrap_or("")).build();
+    crate::ui::hint::fits(&username);
     let password = adw::PasswordEntryRow::builder().title(t("Password")).build();
+    crate::ui::hint::fits(&password);
     for r in [address.upcast_ref::<gtk::Widget>(), name.upcast_ref(), username.upcast_ref(), password.upcast_ref()] {
         fields.append(r);
     }

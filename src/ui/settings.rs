@@ -243,7 +243,8 @@ fn build_notifications(win: &Window, col: &gtk::Box) {
         rebuild(&w, &c);
     }));
     if p.push {
-        let server = adw::EntryRow::builder().title(t("ntfy server (like https://ntfy.sh)")).text(&p.ntfy_server).show_apply_button(true).build();
+        let server = adw::EntryRow::builder().title(t("ntfy server")).text(&p.ntfy_server).show_apply_button(true).build();
+        crate::ui::hint::fits(&server);
         let (w, c) = (win.clone(), col.clone());
         server.connect_apply(move |e| {
             let s = e.text().trim().trim_end_matches('/').to_string();
@@ -257,6 +258,7 @@ fn build_notifications(win: &Window, col: &gtk::Box) {
             rebuild(&w, &c);
         });
         g.add(&server);
+        g.add(&row(t("Its whole address, like https://ntfy.sh"), None, None));
         if !p.polling {
             g.add(&row(t("Turn on Check in the background too: a push only starts that check."), None, Some("dialog-information-symbolic")));
         }
