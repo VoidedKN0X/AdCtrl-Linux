@@ -406,6 +406,9 @@ pub fn import(win: &Window) {
             w2.toast(&if failed { t("This couldn't be saved. Is this phone's storage full?").into() } else if n > 0 { f("Settings imported. Servers added: {count}. Enter each one's password under Servers.", &[("count", &n)]) } else { t("Settings imported").into() });
             if n > 0 {
                 w2.show_main();
+            } else if let Some(p) = w2.nav().visible_page() {
+                // The page behind still shows the choices from before.
+                p.emit_by_name::<()>("showing", &[]);
             }
         });
     });

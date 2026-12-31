@@ -395,6 +395,7 @@ fn list_sheet(v: &Rc<View>, list: Option<FilterList>, allow: bool, existing: Vec
             let ok = u.starts_with("https://") || u.starts_with("http://") || u.starts_with('/');
             let dup = is_new && existing.contains(&u);
             note.set_label(if dup { t("This list is already added.") } else if !u.is_empty() && !ok { t("Use an http:// or https:// address, or a file path on the server.") } else { "" });
+            mark(&url, !u.is_empty() && (!ok || dup));
             save.set_sensitive(ok && !dup);
         }
     };
@@ -1113,7 +1114,12 @@ fn domain_ok(d: &str) -> bool {
 
 fn answer_ok(a: &str) -> bool {
     let a = a.trim();
-    a.eq_ignore_ascii_case("A") || a.eq_ignore_ascii_case("AAAA") || a.parse::<std::net::IpAddr>().is_ok() || domain_ok(a)
+    a.eq_ignore_ascii_case("A") || a.eq_ignore_ascii_case("AAAA") || a.parse::<std::net::IpAddr>().is_ok() || (domain_ok(a) && !number_last(a))
+}
+
+/// No domain ends in a number: "1.2.3.400" is an IP address typed wrong.
+fn number_last(d: &str) -> bool {
+    d.trim_end_matches('.').rsplit('.').next().is_some_and(|l| l.chars().all(|c| c.is_ascii_digit()))
 }
 
 fn rewrite_json(r: &Rewrite, with_enabled: bool) -> serde_json::Value {
@@ -1234,6 +1240,8 @@ fn rewrite_sheet(v: &Rc<View>, existing: Option<Rewrite>, taken: Vec<String>, ca
             let dup = taken.contains(&format!("{d}\u{0}{a}"));
             note.set_label(if dup { t("This rewrite already exists.") } else { t("An IP address, a domain (CNAME), or A / AAAA to keep the real answer for that type") });
             let changed = existing.as_ref().map(|e| e.domain != d || e.answer != a).unwrap_or(true);
+            mark(&domain, !d.is_empty() && !domain_ok(&d));
+            mark(&answer, !a.is_empty() && !answer_ok(&a));
             save.set_sensitive(domain_ok(&d) && answer_ok(&a) && !dup && changed);
         }
     };
@@ -1317,4 +1325,17 @@ fn render_protection(v: &Rc<View>, sb: bool, pc: bool, ss: SafeSearch) {
         col.append(&g);
     }
     show(v, &col);
+}
+
+#[cfg(test)]
+mod rewrite_tests {
+    #[test]
+    fn a_wrong_ip_address_is_no_domain() {
+        for right in ["A", "aaaa", "10.0.0.7", "fd00::7", "nas.example.org", "nas2"] {
+            assert!(super::answer_ok(right), "{right}");
+        }
+        for wrong in ["", "1.2.3.400", "10.0.0", "10.0.0.7.", "a b", "fd00:::7"] {
+            assert!(!super::answer_ok(wrong), "{wrong}");
+        }
+    }
 }

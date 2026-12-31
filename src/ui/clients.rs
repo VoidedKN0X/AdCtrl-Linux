@@ -242,6 +242,19 @@ pub fn view(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     outer.upcast()
 }
 
+/// Whether that can be an IP address, a CIDR range, a MAC address or a ClientID. Only the first two have a "." or a "/".
+fn id_ok(id: &str) -> bool {
+    if !id.contains(['.', '/']) {
+        return id.chars().all(|c| c.is_ascii_alphanumeric() || ":_-".contains(c));
+    }
+    let (ip, bits) = id.split_once('/').map_or((id, None), |(ip, bits)| (ip, Some(bits)));
+    let Ok(ip) = ip.parse::<std::net::IpAddr>() else {
+        // (A MAC address can also be written 0200.0000.0001.)
+        return bits.is_none() && matches!(id.len(), 14 | 19) && id.split('.').all(|p| p.len() == 4 && p.chars().all(|c| c.is_ascii_hexdigit()));
+    };
+    bits.is_none_or(|b| b.parse::<u8>().is_ok_and(|b| b <= if ip.is_ipv4() { 32 } else { 128 }))
+}
+
 /// Name, IDs (IP, CIDR, MAC or ClientID, one per line) and tags of a persistent client.
 #[allow(clippy::too_many_arguments)]
 fn edit_sheet(win: &Window, title: &str, name: String, ids: Vec<String>, supported: Vec<String>, tags: Vec<String>, taken: Vec<String>, on: impl Fn(String, Vec<String>, Vec<String>) + 'static) {
@@ -307,7 +320,7 @@ fn edit_sheet(win: &Window, title: &str, name: String, ids: Vec<String>, support
             let taken_now = taken.contains(&n);
             name_note.set_visible(taken_now);
             let ids = parse(&text_of(&tv));
-            let bad = ids.iter().find(|i| !i.chars().all(|c| c.is_ascii_alphanumeric() || ".:/_-".contains(c))).cloned();
+            let bad = ids.iter().find(|i| !id_ok(i)).cloned();
             match &bad {
                 Some(b) => {
                     ids_note.set_label(&f("\"{id}\" isn't an IP, CIDR, MAC address or ClientID.", &[("id", b)]));
@@ -953,4 +966,17 @@ fn render_pause(win: &Window, p: &Rc<Pause>) {
         }
         b2.append(&g);
     });
+}
+
+#[cfg(test)]
+mod id_tests {
+    #[test]
+    fn a_wrong_address_is_no_client() {
+        for right in ["192.0.2.61", "10.0.0.0/8", "fd00::7", "fd00::/64", "02:00:00:00:00:01", "02-00-00-00-00-01", "0200.0000.0001", "my-phone"] {
+            assert!(super::id_ok(right), "{right}");
+        }
+        for wrong in ["300.1.1.1", "192.0.2", "10.0.0.0/33", "10.0.0.0/x", "a b", "my.phone", "0200.0000.000x"] {
+            assert!(!super::id_ok(wrong), "{wrong}");
+        }
+    }
 }

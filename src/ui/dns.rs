@@ -109,11 +109,15 @@ impl Form {
         }
         let size = uint(&self.size.text());
         let (min, max) = (uint(&self.ttl_min.text()), uint(&self.ttl_max.text()));
+        let above = matches!((min, max), (Some(a), Some(b)) if b > 0 && a > b);
+        mark(&self.size, size.is_none() || (self.cache.is_active() && size == Some(0)));
+        mark(&self.ttl_min, min.is_none() || above);
+        mark(&self.ttl_max, max.is_none() || above);
         let msg = if size.is_none() || min.is_none() || max.is_none() {
             Some(t("Enter a whole number from 0 to 4294967295."))
         } else if self.cache.is_active() && size == Some(0) {
             Some(t("Give the cache a size above 0, or turn it off."))
-        } else if max.unwrap() > 0 && min.unwrap() > max.unwrap() {
+        } else if above {
             Some(t("The minimum TTL can't be above the maximum."))
         } else {
             None

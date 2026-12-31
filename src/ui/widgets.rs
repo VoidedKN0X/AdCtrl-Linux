@@ -618,6 +618,11 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk
     d
 }
 
+/// A field with something wrong in it is red.
+pub fn mark(e: &adw::EntryRow, wrong: bool) {
+    if wrong { e.add_css_class("error") } else { e.remove_css_class("error") }
+}
+
 pub fn entry_row(title: &str, text: &str) -> adw::EntryRow {
     let e = adw::EntryRow::builder().title(title).text(text).build();
     crate::ui::hint::fits(&e);

@@ -273,8 +273,20 @@ fn lease_dialog(win: &Window, col: &gtk::Box, existing: bool, l: DhcpLease) {
     d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Save"))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     let check = {
-        let (d, mac, ip, host) = (d.clone(), mac.clone(), ip.clone(), host.clone());
-        move || d.set_response_enabled("ok", mac_ok(mac.text().trim()) && ipv4_ok(ip.text().trim()) && hostname_ok(host.text().trim()))
+        // Weak: the fields hold this.
+        let (d, mac, ip, host) = (d.downgrade(), mac.downgrade(), ip.downgrade(), host.downgrade());
+        move || {
+            let (Some(d), Some(mac), Some(ip), Some(host)) = (d.upgrade(), mac.upgrade(), ip.upgrade(), host.upgrade()) else { return };
+            let mut fine = true;
+            // (An empty field isn't marked: it's still to be filled in.)
+            for (e, ok) in [(&mac, mac_ok as fn(&str) -> bool), (&ip, ipv4_ok), (&host, hostname_ok)] {
+                let text = e.text();
+                let ok = ok(text.trim());
+                mark(e, !ok && !text.trim().is_empty());
+                fine &= ok;
+            }
+            d.set_response_enabled("ok", fine);
+        }
     };
     check();
     for e in [&mac, &ip, &host] {
@@ -506,7 +518,7 @@ fn build_sync(win: &Window, col: &gtk::Box, st: &Rc<SyncState>) {
             let b = pill(&label_text, true, move |_| {
                 let Some(src) = src.clone() else { return };
                 let (w2, c2, s3) = (w.clone(), c.clone(), s2.clone());
-                let mut body = f("{steps} changes are made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.", &[("source", &src.name), ("target", &target.name), ("steps", &p.steps())]);
+                let mut body = plural(p.steps() as i64, "1 change is made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.", "{n} changes are made on {target} so that what you picked matches {source}. The servers are compared once more right before copying.", &[("source", &src.name), ("target", &target.name)]);
                 if p.removals() > 0 {
                     body.push_str("\n\n");
                     body.push_str(&f("{count} lists, rewrites or clients that only exist on {server} are removed there. That can't be undone from AdCtrl.", &[("count", &p.removals()), ("server", &target.name)]));
