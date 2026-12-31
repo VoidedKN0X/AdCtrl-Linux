@@ -4,6 +4,14 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.34 (2026-12-31)
+
+**Fixed:** **Wrong entries are marked in red and not saved as something else**: numbers in the DNS server, DHCP, query log and statistics settings, and addresses. A domain like 1.2.3.400 or a client ID like 300.1.1.1 was taken as a name; now it's seen as a mistyped IP address.
+
+After a window to save a file, the app could now and then close by itself; that is fixed. With the phone on its side and back upright, a large number no longer keeps the window too wide. The settings page shows imported settings at once. The question before copying settings to another server now says "1 change is made" for a single change.
+
+Tested on a PC with the phone's system and a made-up AdGuard Home server that keeps what it gets: the DNS server page, statistics and log times, DNS rewrites, filter lists, own rules, clients, blocked services, pause times, a second server and copying settings to it, each changed, saved and compared with what the server received; wrong and right entries in the fields; 400 starts with and without a PIN. On a Fairphone 6: the update from 1.0.33 with a PIN, a wrong and the right PIN. Not tried: a real AdGuard Home server with this version, and the phone's own password prompt and fingerprint reader.
+
 ## v1.0.33 (2026-12-31)
 
 **Corrected: the privacy text in the settings.** It said that AdCtrl only talks to your own AdGuard Home servers. It now also says that, with push through ntfy on, it connects to the ntfy server you chose. What the app connects to hasn't changed.

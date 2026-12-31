@@ -90,6 +90,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.34" date="2026-12-31">
+      <description>
+        <p>Wrong entries are marked in red and not saved as something else: numbers in the DNS server, DHCP, query log and statistics settings, and addresses. A domain like 1.2.3.400 or a client ID like 300.1.1.1 was taken as a name; now it's seen as a mistyped IP address.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.34</url>
+    </release>
     <release version="1.0.33" date="2026-12-31">
       <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.33</url>
     </release>
