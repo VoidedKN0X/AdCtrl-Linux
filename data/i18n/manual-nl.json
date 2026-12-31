@@ -75,5 +75,6 @@
 "The saved sign-in for this server can't be read any more. Enter it again.": "De opgeslagen aanmelding voor deze server kan niet meer worden gelezen. Voer ze opnieuw in.",
 "AdGuard Home refuses this sign-in. The username or password is wrong, or it blocks your address for a while after several wrong ones (15 minutes by default). AdCtrl doesn't keep trying: wait, then try again.": "AdGuard Home weigert deze aanmelding. De gebruikersnaam of het wachtwoord is verkeerd, of je adres is een tijdje geblokkeerd na meerdere foute pogingen (standaard 15 minuten). AdCtrl blijft het niet proberen: wacht even en probeer het dan opnieuw.",
 "No password is saved for this server on this phone. Enter it to sign in.": "Er is op deze telefoon geen wachtwoord opgeslagen voor deze server. Voer het in om je aan te melden.",
-"Enter the password": "Wachtwoord invoeren"
+"Enter the password": "Wachtwoord invoeren",
+"AdCtrl has no analytics or tracking. It only talks to your own AdGuard Home servers. With push through ntfy on, it also connects to the ntfy server you chose.": "AdCtrl heeft geen analytics of tracking. Het praat alleen met je eigen AdGuard Home-servers. Staat push via ntfy aan, dan maakt de app ook verbinding met de ntfy-server die je koos."
 }

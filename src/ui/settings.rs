@@ -79,7 +79,7 @@ fn build(win: &Window, col: &gtk::Box) {
     let footer = if crate::data::lock::enabled() && p.polling {
         t("Background checks are on, so they can still sign in while AdCtrl is locked: your server passwords are then only encrypted with the keyring, as without the app lock. Turn off background checks in Notifications to keep them sealed with your PIN too. AdCtrl has no analytics or tracking.")
     } else {
-        t("AdCtrl has no analytics or tracking. It only talks to your own AdGuard Home servers.")
+        t("AdCtrl has no analytics or tracking. It only talks to your own AdGuard Home servers. With push through ntfy on, it also connects to the ntfy server you chose.")
     };
     let g = group(Some(t("Privacy and security")), Some(footer));
     let w = win.clone();
