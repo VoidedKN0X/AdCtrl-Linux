@@ -4,6 +4,12 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.33 (2026-12-31)
+
+**Corrected: the privacy text in the settings.** It said that AdCtrl only talks to your own AdGuard Home servers. It now also says that, with push through ntfy on, it connects to the ntfy server you chose. What the app connects to hasn't changed.
+
+Checked on a PC with the phone's system and made-up data: the settings page in English, Dutch, German and French on a screen of 360 points, also at 1.3 and 2 times the text size. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts, the settings page. Not tried: a real finger on the screen.
+
 ## v1.0.32 (2026-12-30)
 
 **"Forgot PIN?"** now asks this phone's keyring first. When the keyring had been locked while the PIN page was up and its question was closed or not answered, the servers with their passwords, the statistics and AdCtrl's settings were deleted, and only then it turned out that the lock couldn't go. Now nothing is deleted until the keyring is open. (Found in tests on a PC with the phone's system.)
