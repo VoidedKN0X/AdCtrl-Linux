@@ -4,6 +4,14 @@ What changed in each release of AdCtrl for Linux, newest first. Every release on
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AdCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.35 (2027-01-01)
+
+**Fixed:** **A time typed wrong is no longer saved as another one.** In the times of a pause (protection, blocked services) letters, an emptied field, 24 hours or 60 minutes could become a time you hadn't typed. Now the time from before stays.
+
+- A file read at the very moment it is saved for the first time no longer counts as damaged.
+
+Tested on a PC with the phone's system and a made-up AdGuard Home server: letters, an emptied field, 24, 60 and 7 typed, 00:00 as the end of the day, two equal times refused, with what the server got read back; all pages in German with large text; a missing and a damaged lock file. On a Fairphone 6: the update from 1.0.34 with a PIN, a wrong and the right PIN, and locking again. Not tried: a real AdGuard Home server.
+
 ## v1.0.34 (2026-12-31)
 
 **Fixed:** **Wrong entries are marked in red and not saved as something else**: numbers in the DNS server, DHCP, query log and statistics settings, and addresses. A domain like 1.2.3.400 or a client ID like 300.1.1.1 was taken as a name; now it's seen as a mistyped IP address.
