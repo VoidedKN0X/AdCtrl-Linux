@@ -135,7 +135,10 @@ fn field(form: &Rc<Form>, g: &adw::PreferencesGroup, title: &str, value: &str, d
     let note = label("", &["caption", "dim-label"]);
     if let Some(l) = above {
         e.upcast_ref::<gtk::Widget>().update_property(&[gtk::accessible::Property::Label(title)]);
-        e.bind_property("visible", &l, "visible").sync_create().build();
+        // (A plain handler: closing the page drops those, and GLib complained about a binding's.)
+        let name = l.downgrade();
+        l.set_visible(e.get_visible());
+        e.connect_visible_notify(move |e| _ = name.upgrade().map(|l| l.set_visible(e.get_visible())));
         g.add(&l);
         e.add_css_class("untitled");
     }

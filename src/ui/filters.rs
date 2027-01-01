@@ -1064,9 +1064,11 @@ fn time_picker(v: &Rc<View>, ms: i64, is_start: bool, on: impl Fn(i64) + 'static
     let m = gtk::SpinButton::with_range(0.0, 59.0, 1.0);
     h.set_value(((ms / 3_600_000) % 24) as f64);
     m.set_value(((ms / 60_000) % 60) as f64);
-    for s in [&h, &m] {
+    for (s, max) in [(&h, 23.0), (&m, 59.0)] {
         s.set_orientation(gtk::Orientation::Vertical);
         s.set_numeric(true);
+        // A text that is no number of a clock leaves the time as it is (GTK made 0 of it).
+        s.connect_input(move |s| Some(Ok(s.text().trim().parse::<f64>().ok().filter(|v| (0.0..=max).contains(v)).map_or(s.value(), f64::round))));
         s.connect_output(|s| {
             s.set_text(&format!("{:02}", s.value() as i64));
             glib::Propagation::Stop
