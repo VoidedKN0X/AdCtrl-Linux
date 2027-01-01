@@ -90,6 +90,9 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.36" date="2027-01-01">
+      <url type="details">https://github.com/VoidedKN0X/AdCtrl-Linux/releases/tag/v1.0.36</url>
+    </release>
     <release version="1.0.35" date="2027-01-01">
       <description>
         <p>A time typed wrong is no longer saved as another one. In the times of a pause (protection, blocked services) letters, an emptied field, 24 hours or 60 minutes could become a time you hadn't typed. Now the time from before stays.</p>
