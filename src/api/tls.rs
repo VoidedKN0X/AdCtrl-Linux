@@ -128,6 +128,7 @@ pub async fn fetch_leaf(host: &str, port: u16) -> Option<CertInfo> {
         .with_no_client_auth();
     c.alpn_protocols = vec![b"http/1.1".to_vec()];
     let http = reqwest::Client::builder()
+        .referer(false)
         .use_preconfigured_tls(c)
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(std::time::Duration::from_secs(10))

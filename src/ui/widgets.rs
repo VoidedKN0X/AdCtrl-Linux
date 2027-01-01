@@ -480,6 +480,7 @@ impl BackBar {
         hb.pack_start(&back);
         let tl = gtk::Label::builder().label(title).xalign(0.0).max_width_chars(26 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
         hb.pack_start(&tl);
+        crate::ui::title_slot::one_line(&tl);
         title_fits(&tl, &hb);
         let me = BackBar { hb, title: tl };
         me.set_title(title);

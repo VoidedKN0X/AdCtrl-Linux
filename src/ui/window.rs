@@ -60,6 +60,7 @@ impl Window {
         crate::ui::cover::install(&win, &layer);
         crate::ui::calm::dialogs(&win);
         crate::ui::inview::pages(&win);
+        crate::ui::touchtext::install(&win);
         crate::ui::widgets::watch_press(&win);
         crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|w| {

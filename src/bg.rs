@@ -378,7 +378,7 @@ fn sync_push() {
     let (tx, rx) = async_channel::unbounded::<Result<bool, String>>();
     let url = format!("{addr}/json");
     let handle = rt::rt().spawn(async move {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(15)).user_agent(concat!("AdCtrl/", env!("CARGO_PKG_VERSION"))).build();
+        let http = reqwest::Client::builder().referer(false).connect_timeout(Duration::from_secs(15)).user_agent(concat!("AdCtrl/", env!("CARGO_PKG_VERSION"))).build();
         let Ok(http) = http else { return };
         let mut wait = 5u64;
         loop {

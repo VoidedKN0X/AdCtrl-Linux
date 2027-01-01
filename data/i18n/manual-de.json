@@ -1,4 +1,5 @@
 {
+"There is no time {time}.": "Die Uhrzeit {time} gibt es nicht.",
 "Close": "Schließen",
 "Domains or clients": "Domains oder Clients",
 "This client's domains": "Domains dieses Clients",

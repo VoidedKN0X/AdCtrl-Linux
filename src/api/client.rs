@@ -93,6 +93,8 @@ fn http_for(server: &Server) -> reqwest::Client {
         return c.clone();
     }
     let mut b = reqwest::Client::builder()
+        // (No Referer: after a redirect it would give the full address here to the other server.)
+        .referer(false)
         .user_agent(concat!("AdCtrl/", env!("CARGO_PKG_VERSION"), " (Linux)"))
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(15))

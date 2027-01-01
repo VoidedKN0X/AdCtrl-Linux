@@ -13,7 +13,12 @@ pub mod home;
 pub mod cover;
 pub mod calm;
 pub mod inview;
+pub mod passing;
+#[allow(dead_code)] // (shared: not every app has a clock in it)
+pub mod number;
 pub mod room;
+pub mod title_slot;
+pub mod touchtext;
 pub mod lock;
 pub mod overview;
 pub mod queries;

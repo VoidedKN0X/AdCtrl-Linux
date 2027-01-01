@@ -17,6 +17,7 @@ use crate::logic::known_lists::{self, Category};
 use crate::logic::ops;
 use crate::logic::syntax::{self, HintKind, LineKind};
 use crate::rt;
+use crate::ui::number;
 use crate::ui::widgets::*;
 use crate::ui::{fit, fmt, window::Window};
 
@@ -1060,20 +1061,9 @@ fn schedule_sheet(v: &Rc<View>, initial: PauseSchedule, ro: bool) {
 }
 
 fn time_picker(v: &Rc<View>, ms: i64, is_start: bool, on: impl Fn(i64) + 'static) {
-    let h = gtk::SpinButton::with_range(0.0, 23.0, 1.0);
-    let m = gtk::SpinButton::with_range(0.0, 59.0, 1.0);
-    h.set_value(((ms / 3_600_000) % 24) as f64);
-    m.set_value(((ms / 60_000) % 60) as f64);
-    for (s, max) in [(&h, 23.0), (&m, 59.0)] {
-        s.set_orientation(gtk::Orientation::Vertical);
-        s.set_numeric(true);
-        // A text that is no number of a clock leaves the time as it is (GTK made 0 of it).
-        s.connect_input(move |s| Some(Ok(s.text().trim().parse::<f64>().ok().filter(|v| (0.0..=max).contains(v)).map_or(s.value(), f64::round))));
-        s.connect_output(|s| {
-            s.set_text(&format!("{:02}", s.value() as i64));
-            glib::Propagation::Stop
-        });
-    }
+    let (h, hour) = number::clock(0.0, 23.0, ((ms / 3_600_000) % 24) as f64);
+    let (m, minute) = number::clock(0.0, 59.0, ((ms / 60_000) % 60) as f64);
+    [&h, &m].into_iter().for_each(crate::ui::passing::by);
     let b = hbox(8);
     b.set_halign(gtk::Align::Center);
     b.append(&h);
@@ -1085,11 +1075,17 @@ fn time_picker(v: &Rc<View>, ms: i64, is_start: bool, on: impl Fn(i64) + 'static
         col.append(&label(t("00:00 means midnight at the end of the day."), &["caption", "dim-label"]));
     }
     let d = adw::AlertDialog::new(Some(if is_start { t("Paused from") } else { t("Paused until") }), None);
-    d.set_extra_child(Some(&col));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", t("OK"))]);
+    let d2 = d.downgrade();
+    col.append(&says_time(&hour, &minute, move |ok| {
+        if let Some(d) = d2.upgrade() {
+            d.set_response_enabled("ok", ok)
+        }
+    }));
+    d.set_extra_child(Some(&col));
     d.connect_response(None, move |_, r| {
-        if r == "ok" {
-            let mut picked = h.value() as i64 * 3_600_000 + m.value() as i64 * 60_000;
+        if let ("ok", Ok((h, m))) = (r, number::time(&hour, &minute)) {
+            let mut picked = h as i64 * 3_600_000 + m as i64 * 60_000;
             if !is_start && picked == 0 {
                 picked = DAY_MS;
             }
@@ -1097,6 +1093,24 @@ fn time_picker(v: &Rc<View>, ms: i64, is_start: bool, on: impl Fn(i64) + 'static
         }
     });
     d.present(Some(v.win.widget()));
+}
+
+/// Below the hour and the minute: why what stands there is no time. `ok` hears whether it is one.
+fn says_time(hour: &number::Field<gtk::SpinButton>, minute: &number::Field<gtk::SpinButton>, ok: impl Fn(bool) + 'static) -> gtk::Label {
+    let below = gtk::Label::builder().css_classes(["error"]).wrap(true).justify(gtk::Justification::Center).build();
+    let (h, m, l) = (hour.clone(), minute.clone(), below.clone());
+    let look = std::rc::Rc::new(move || {
+        let wrong = number::time(&h, &m).err();
+        l.set_visible(wrong.is_some());
+        l.set_label(&wrong.as_ref().map(|typed| crate::i18n::f("There is no time {time}.", &[("time", typed)])).unwrap_or_default());
+        ok(wrong.is_none());
+    });
+    look();
+    for field in [hour, minute] {
+        let look = look.clone();
+        field.on_change(move || look());
+    }
+    below
 }
 
 // ---------- DNS rewrites ----------
